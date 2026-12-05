@@ -21,6 +21,33 @@ or a chosen start year; 10–40 year games; savings interest at the historical r
 (the default) or a fixed 0/2/4% a year; and whether
 dividends are reinvested (total return) or ignored (price only).
 
+## Your rating
+
+When a game ends, the page simulates 2,000 **random players** over the same period with the same
+rules. Each picks its own chance *p* (0–100%) and, every month, invests all its savings with
+probability *p*. A histogram shows where they finished relative to buying every month, with markers
+for you, the market and a buy-the-dip rule. Your percentile among them becomes a letter grade
+(A+ 95+, A 85+, B 70+, C 50+, D 30+, F below 30).
+
+## Strategy Lab
+
+The **Strategy Lab** tab tests a rule across every historical start date for a chosen game length:
+
+- Buy every month
+- Buy the dip: invest when the index is below X% of its record high
+- Below moving average: invest when the index is under its N-month average
+- Save up, then invest: invest once savings reach $K
+- Random: invest with a fixed chance each month
+- Never invest
+
+For each start date it ranks the rule against 250 random players, computed in a Web Worker. It then
+shows a grade, how often the rule beats buying every month, a chart of its result by start date
+against the middle 90% of random players, a histogram of its percentile ranks, and a comparison
+table. Click any start date on the chart to play that period yourself.
+
+Code layout: `sim.js` (simulation engine shared by the game, the lab and `worker.js`), `ui.js`
+(helpers and canvas charts), `app.js` (game), `lab.js` (Strategy Lab).
+
 ## Data
 
 `data/sp500.json` is built by `scripts/build_data.py` from:

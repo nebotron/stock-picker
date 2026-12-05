@@ -11,6 +11,10 @@
   <header class="topbar">
     <h1>Beat the Market</h1>
     <p class="tagline">$1 a month. Invest it or save it. Can you beat the investor who buys every month?</p>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#" id="tab-play" class="tab active">Play</a>
+      <a href="#lab" id="tab-lab" class="tab">Strategy Lab</a>
+    </nav>
   </header>
 
   <main id="game" class="layout" aria-live="off">
@@ -106,6 +110,109 @@
     </p>
   </main>
 
+
+  <main id="lab" class="layout" hidden>
+    <section class="panel lab-controls" aria-label="Strategy settings">
+      <label class="field">Strategy
+        <select id="lab-strategy"></select>
+      </label>
+      <label class="field" id="lab-param-wrap"><span id="lab-param-label">Parameter</span>
+        <span class="range-row"><input type="range" id="lab-param"><output id="lab-param-out"></output></span>
+      </label>
+      <label class="field">Length
+        <select id="lab-years">
+          <option value="10">10 years</option>
+          <option value="20" selected>20 years</option>
+          <option value="30">30 years</option>
+          <option value="40">40 years</option>
+        </select>
+      </label>
+      <label class="field">Savings interest
+        <select id="lab-apy">
+          <option value="hist" selected>Historical (T-bills)</option>
+          <option value="0">0%</option>
+          <option value="0.02">2%</option>
+          <option value="0.04">4%</option>
+        </select>
+      </label>
+      <label class="toggle"><input type="checkbox" id="lab-div" checked> Reinvest dividends</label>
+      <p id="lab-desc" class="muted lab-desc"></p>
+    </section>
+
+    <div id="lab-progress" class="progress" hidden>
+      <div class="progress-bar"><div id="lab-progress-fill"></div></div>
+      <span id="lab-progress-text">Simulating random players…</span>
+    </div>
+
+    <section class="lab-summary" id="lab-summary">
+      <div class="panel grade-card">
+        <div class="grade-row">
+          <div class="grade" id="lab-grade">–</div>
+          <div>
+            <div class="grade-word" id="lab-grade-word"></div>
+            <p class="muted" id="lab-grade-text"></p>
+          </div>
+        </div>
+      </div>
+      <div class="lab-stats">
+        <div class="stat"><span class="label">Avg. percentile vs. random</span><span class="value" id="lab-s-pct">—</span><span class="sub" id="lab-s-pct-sub">—</span></div>
+        <div class="stat"><span class="label">Beats buying every month</span><span class="value" id="lab-s-win">—</span><span class="sub">of start dates</span></div>
+        <div class="stat"><span class="label">Typical result</span><span class="value" id="lab-s-med">—</span><span class="sub">vs. every month, median</span></div>
+        <div class="stat"><span class="label">Best start date</span><span class="value" id="lab-s-best">—</span><span class="sub" id="lab-s-best-when">—</span></div>
+        <div class="stat"><span class="label">Worst start date</span><span class="value" id="lab-s-worst">—</span><span class="sub" id="lab-s-worst-when">—</span></div>
+      </div>
+    </section>
+
+    <section class="panel chart-panel">
+      <div class="panel-head">
+        <h2>Result vs. buying every month, by start date</h2>
+        <div class="legend" role="list">
+          <span role="listitem"><i class="key key-you"></i>Your strategy</span>
+          <span role="listitem"><i class="key key-mkt"></i>Buy every month</span>
+          <span role="listitem"><i class="key key-band"></i>Middle 90% of random players</span>
+        </div>
+      </div>
+      <p class="muted small chart-hint">Each point is one game that starts that month. Click a point to play that period yourself.</p>
+      <div class="chart-wrap" id="lab-line-wrap">
+        <canvas id="lab-line" aria-label="Strategy result relative to buying every month, for every historical start date"></canvas>
+        <div class="tooltip" id="lab-line-tip" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel chart-panel">
+      <div class="panel-head">
+        <h2>Where it ranks among random players</h2>
+        <div class="legend" role="list">
+          <span role="listitem"><i class="key key-you"></i>Your strategy</span>
+          <span role="listitem"><i class="key key-mkt"></i>Buy every month</span>
+        </div>
+      </div>
+      <p class="muted small chart-hint">Share of start dates at each percentile rank. A strategy no better than chance spreads evenly; a reliably good one piles up on the right.</p>
+      <div class="chart-wrap short" id="lab-bars-wrap">
+        <canvas id="lab-bars" aria-label="Distribution of percentile ranks across start dates"></canvas>
+        <div class="tooltip" id="lab-bars-tip" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel table-panel">
+      <h2>Compare strategies</h2>
+      <div class="table-scroll">
+        <table class="compare-table">
+          <thead><tr><th>Strategy</th><th>Grade</th><th>Avg. rank</th><th>Beats every month</th><th>Typical vs. every month</th><th>Worst</th><th>Best</th></tr></thead>
+          <tbody id="lab-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="footnote">
+      How it works: for every month since 1871 that can start a game of this length, each strategy gets $1 a month
+      under the same rules as the game. It is compared with buying every month and ranked against 250 random players
+      for that same period. Each random player picks its own chance p (0–100%) and, every month, invests all its savings
+      with probability p. Grades use the average rank: A+ 95+, A 85+, B 70+, C 50+, D 30+, F below 30.
+      “Record high” is the all-time high of monthly average prices back to 1871.
+    </p>
+  </main>
+
   <!-- Setup dialog -->
   <dialog id="setup" class="modal">
     <form method="dialog" id="setup-form">
@@ -146,27 +253,48 @@
       <div class="modal-actions">
         <button class="btn primary big" id="btn-start" value="start">Start</button>
       </div>
+      <p class="muted small">Or skip the clicking and <a href="#lab" class="link">test a rule-based strategy across all of history in the Strategy Lab →</a></p>
       <p class="muted small">Keys: <kbd>B</kbd> invest all · <kbd>S</kbd> sell all · <kbd>A</kbd> auto-invest · <kbd>Space</kbd> pause · <kbd>N</kbd> next month</p>
     </form>
   </dialog>
 
   <!-- Results dialog -->
-  <dialog id="results" class="modal">
+  <dialog id="results" class="modal wide">
     <form method="dialog">
       <h2 id="r-headline">Results</h2>
       <p id="r-period" class="muted"></p>
+
+      <div class="grade-row">
+        <div class="grade" id="r-grade" aria-label="Grade">–</div>
+        <div>
+          <div class="grade-word" id="r-grade-word"></div>
+          <p class="muted" id="r-grade-text"></p>
+        </div>
+      </div>
+
+      <h3 class="chart-title">How 2,000 random players did on the same period</h3>
+      <p class="muted small">Final value compared with buying every month. Taller bars mean more random players finished there.</p>
+      <div class="chart-wrap hist" id="r-hist-wrap">
+        <canvas id="r-hist" aria-label="Histogram of random players' results, with markers for you, the market and buying the dip"></canvas>
+        <div class="tooltip" id="r-hist-tip" hidden></div>
+      </div>
+
       <table class="results-table">
         <tbody id="r-table"></tbody>
       </table>
-      <p id="r-note" class="muted"></p>
+      <p id="r-note" class="muted small"></p>
       <div class="modal-actions">
         <button class="btn" value="review" id="btn-review">Look at the chart</button>
         <button class="btn" value="replay" id="btn-replay">Replay this period</button>
+        <button class="btn" value="lab" id="btn-lab">Test a rule in the Strategy Lab</button>
         <button class="btn primary big" value="new" id="btn-new">New game</button>
       </div>
     </form>
   </dialog>
 
+  <script src="ui.js"></script>
+  <script src="sim.js"></script>
   <script src="app.js"></script>
+  <script src="lab.js"></script>
 </body>
 </html>

@@ -6,25 +6,6 @@ const WINDOW_MONTHS = 180;          // price chart shows a trailing 15-year wind
 const MIN_HISTORY = 60;             // random games start with ≥5 years of visible history
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const $ = (id) => document.getElementById(id);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-function fmtMoney(v) {
-  const sign = v < 0 ? "-" : "";
-  v = Math.abs(v);
-  if (v >= 10000) return sign + "$" + Math.round(v).toLocaleString("en-US");
-  return sign + "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-function fmtPct(v, digits = 1) {
-  return (v >= 0 ? "+" : "") + (v * 100).toFixed(digits) + "%";
-}
-function fmtNum(v) {
-  if (v >= 1000) return Math.round(v).toLocaleString("en-US");
-  if (v >= 100) return v.toFixed(1);
-  return v.toFixed(2);
-}
-
 /* ---------- State ---------- */
 
 let DATA = null;       // { start: "1871-01", price: [], dividend: [] }
@@ -206,6 +187,10 @@ function flash(id) {
 
 /* ---------- Results ---------- */
 
+const GRADE_WORDS = { "A+": "Outstanding", A: "Excellent", B: "Good", C: "Average", D: "Below average", F: "Poor" };
+const RANDOM_RUNS = 2000;
+let rating = null;   // data for the results histogram (redrawn on hover)
+
 function showResults() {
   const h = g.hist[g.hist.length - 1];
   const d = h.you - h.mkt;
@@ -220,24 +205,47 @@ function showResults() {
     `index went from ${fmtNum(price(cfg.s))} to ${fmtNum(price(cfg.s + cfg.n - 1))}` +
     (cfg.div ? " (plus dividends)" : "");
 
+  // Rate the game against random players on the same period and settings.
+  const ctx = Sim.prepare(DATA, { apy: cfg.apy, div: cfg.div });
+  const rand = Sim.randomFinals(ctx, cfg.s, cfg.n, RANDOM_RUNS, 12345 + cfg.s);
+  const dip = Sim.runStrategy(ctx, cfg.s, cfg.n, "dip", 90);
+  const pct = (v) => Sim.percentile(rand, v);
+  const youPct = pct(h.you);
+  const gr = Sim.grade(youPct);
+  $("r-grade").textContent = gr;
+  $("r-grade").dataset.grade = gr[0];
+  $("r-grade-word").textContent = GRADE_WORDS[gr];
+  $("r-grade-text").textContent =
+    `You did better than ${Math.round(youPct)}% of ${RANDOM_RUNS.toLocaleString()} random players on this same period. ` +
+    `Buying every month would have ranked ${ordinal(pct(h.mkt))}; buying the dip (below 90% of the record high) ${ordinal(pct(dip))}.`;
+
+  const randMed = Sim.quantile(rand, 0.5);
   const rows = [
-    ["You", h.you, "key-you"],
-    ["Market (invest every $1)", h.mkt, "key-mkt"],
-    ["Savings only", h.save, "key-save"],
-    ["Cash contributed", h.contrib, "key-contrib"],
+    ["You", h.you, css("--series-you")],
+    ["Market (buy every month)", h.mkt, css("--series-mkt")],
+    ["Buy the dip (below 90% of record)", dip, css("--series-dip")],
+    ["Savings only", h.save, css("--series-save")],
+    ["Typical random player", randMed, css("--random")],
   ];
   const tb = $("r-table");
   tb.innerHTML = "";
-  for (const [name, v, key] of rows) {
-    const tr = document.createElement("tr");
-    const a = document.createElement("td");
-    const i = document.createElement("i"); i.className = "key " + key;
-    a.append(i, name);
-    const b = document.createElement("td");
-    b.textContent = fmtMoney(v) + "  (" + fmtPct(v / h.contrib - 1, 0) + ")";
-    tr.append(a, b);
+  const head = el("tr");
+  for (const t of ["", "Final value", "vs. market", "Percentile"]) head.append(el("th", null, t));
+  tb.append(head);
+  for (const [name, v, color] of rows) {
+    const tr = el("tr");
+    const a = el("td");
+    const k = el("i", "key"); k.style.background = color;
+    a.append(k, name);
+    const r = v / h.mkt - 1;
+    tr.append(a, el("td", null, fmtMoney(v)), el("td", Math.abs(r) < 5e-4 ? null : r > 0 ? "up" : "down", Math.abs(r) < 5e-4 ? "—" : fmtPct(r)),
+      el("td", null, name.startsWith("Typical") ? "50th" : ordinal(pct(v))));
     tb.append(tr);
   }
+  const foot = el("tr", "muted-row");
+  foot.append(el("td", null, "Cash you put in"), el("td", null, fmtMoney(h.contrib)), el("td"), el("td"));
+  tb.append(foot);
+
   const avgInv = g.investedFracSum / cfg.n;
   const buys = g.trades.filter((t) => t.type === "buy").length;
   const sells = g.trades.filter((t) => t.type === "sell").length;
@@ -245,33 +253,47 @@ function showResults() {
     `On average ${(avgInv * 100).toFixed(0)}% of your money was invested. ` +
     `You made ${buys} buy${buys === 1 ? "" : "s"} and ${sells} sale${sells === 1 ? "" : "s"}` +
     (g.auto ? " (plus auto-invested dollars)." : ".") +
-    ` Relative to the market you finished ${fmtPct(rel)}.`;
+    ` Each random player picks its own chance p (0–100%) of investing all savings in a given month.`;
+
+  // Histogram of random players' results relative to the market.
+  const relR = Array.from(rand, (v) => v / h.mkt - 1);
+  const q01 = Sim.quantile(rand, 0.01) / h.mkt - 1;
+  const top = relR[relR.length - 1];
+  const marks = [rel, dip / h.mkt - 1, 0];
+  let lo = Math.min(q01, ...marks), hi = Math.max(top, ...marks);
+  const span0 = Math.max(top - q01, 0.01);
+  lo = Math.max(lo, q01 - span0 * 0.6); hi = Math.min(hi, top + span0 * 0.6);
+  const pad = (hi - lo) * 0.04; lo -= pad; hi += pad;
+  const bins = 32, edges = [], counts = new Array(bins).fill(0);
+  for (let k = 0; k <= bins; k++) edges.push(lo + ((hi - lo) * k) / bins);
+  for (const v of relR) counts[clamp(Math.floor(((v - lo) / (hi - lo)) * bins), 0, bins - 1)]++;
+  rating = {
+    edges, counts,
+    markers: [
+      { x: 0, label: "Market", color: css("--series-mkt") },
+      { x: dip / h.mkt - 1, label: "Buy the dip", color: css("--series-dip") },
+      { x: rel, label: "You", color: css("--series-you") },
+    ],
+  };
   $("results").showModal();
+  drawRating();
+}
+
+function drawRating() {
+  if (!rating || !$("results").open) return;
+  const digits = rating.edges[rating.edges.length - 1] - rating.edges[0] < 0.1 ? 1 : 0;
+  Charts.histogram($("r-hist"), $("r-hist-tip"), {
+    ...rating,
+    color: css("--random"),
+    xFmt: (v) => fmtPct(v, digits),
+    tipHead: (k) => `${fmtPct(rating.edges[k], 1)} to ${fmtPct(rating.edges[k + 1], 1)} vs. market`,
+    tipRows: (k, f) => [[css("--random"), `${(f * 100).toFixed(1)}% of random players (${rating.counts[k]})`]],
+  });
 }
 
 /* ---------- Charts ---------- */
 
-function setupCanvas(canvas) {
-  const r = canvas.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(r.width * dpr)), hh = Math.max(1, Math.round(r.height * dpr));
-  if (canvas.width !== w || canvas.height !== hh) { canvas.width = w; canvas.height = hh; }
-  const ctx = canvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, r.width, r.height);
-  return { ctx, W: r.width, H: r.height };
-}
 
-function niceTicks(min, max, count) {
-  const span = max - min || 1;
-  const step0 = span / count;
-  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
-  const norm = step0 / mag;
-  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
-  const out = [];
-  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(v);
-  return out;
-}
 
 function logTicks(min, max) {
   const out = [];
@@ -457,14 +479,6 @@ function drawPrice(now) {
   } else tip.hidden = true;
 }
 
-function placeTip(tip, x, y, W) {
-  tip.hidden = false;
-  const tw = tip.offsetWidth;
-  let left = x + 14;
-  if (left + tw > W - 4) left = x - tw - 14;
-  tip.style.left = left + "px";
-  tip.style.top = Math.max(0, y - 40) + "px";
-}
 
 function drawPortfolio(now) {
   const { ctx, W, H } = setupCanvas($("pf-chart"));
@@ -676,8 +690,11 @@ function wire() {
     const v = $("results").returnValue;
     if (v === "replay") newGame({ ...cfg });
     else if (v === "new") openSetup();
+    else if (v === "lab") location.hash = "#lab";
   });
 
+  bindHover($("r-hist"), drawRating);
+  window.addEventListener("resize", drawRating);
   bindCanvasHover($("price-chart"), "price");
   bindCanvasHover($("pf-chart"), "pf");
 
@@ -702,8 +719,36 @@ async function init() {
   startMonth -= 1;
   fillYearSelect();
   wire();
+  Lab.init();
+  window.addEventListener("hashchange", route);
+  route();
   requestAnimationFrame(frame);
-  openSetup();
+}
+
+/* ---------- Tabs: Play (#) and Strategy Lab (#lab) ---------- */
+
+function route() {
+  const lab = location.hash === "#lab";
+  $("game").hidden = lab;
+  $("lab").hidden = !lab;
+  $("tab-play").classList.toggle("active", !lab);
+  $("tab-lab").classList.toggle("active", lab);
+  if (lab) {
+    for (const d of document.querySelectorAll("dialog[open]")) d.close("nav");
+    if (running) { running = false; updateUI(); }
+    Lab.show();
+  } else if (!g && !$("setup").open) {
+    openSetup();
+  }
+}
+
+/** Start a game on a specific period (used by the Strategy Lab chart). */
+function startGameAt(s, st) {
+  if (location.hash === "#lab") history.pushState(null, "", location.pathname + location.search);
+  route();
+  if ($("setup").open) $("setup").close("nav");
+  newGame({ s, n: st.years * 12, blind: false, apy: st.apy, div: st.div, stepMode: false });
+  window.scrollTo(0, 0);
 }
 
 init().catch((err) => {

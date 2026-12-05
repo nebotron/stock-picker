@@ -1,0 +1,185 @@
+"use strict";
+/*
+ * Simulation engine shared by the game, the Strategy Lab and the worker.
+ * No DOM access, so it also runs inside a Web Worker.
+ *
+ * Rules match the game: in month k of a run starting at index s (i = s + k),
+ *   1. if k > 0: shares grow by that month's dividend, cash earns last month's rate
+ *   2. $1 arrives in savings
+ *   3. the strategy decides whether to invest all savings at this month's price
+ * Final value = cash + shares * price at the last month.
+ */
+(function (root) {
+  // Small fast seeded PRNG (mulberry32) so results are reproducible.
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /** Precompute per-month factors for a settings combo { apy: "hist" | number, div: bool }. */
+  function prepare(data, settings) {
+    const n = data.price.length;
+    const P = Float64Array.from(data.price);
+    const divf = new Float64Array(n);
+    const cashf = new Float64Array(n);
+    const ath = new Float64Array(n);
+    let hi = 0;
+    for (let i = 0; i < n; i++) {
+      divf[i] = settings.div ? 1 + data.dividend[i] / 12 / P[i] : 1;
+      const annual = settings.apy === "hist" ? data.rate[i] / 100 : settings.apy;
+      cashf[i] = Math.pow(1 + annual, 1 / 12);
+      hi = Math.max(hi, P[i]);
+      ath[i] = hi;
+    }
+    return { P, divf, cashf, ath, n, settings, smaCache: {} };
+  }
+
+  function sma(ctx, len) {
+    if (ctx.smaCache[len]) return ctx.smaCache[len];
+    const out = new Float64Array(ctx.n);
+    let sum = 0;
+    for (let i = 0; i < ctx.n; i++) {
+      sum += ctx.P[i];
+      if (i >= len) sum -= ctx.P[i - len];
+      out[i] = sum / Math.min(i + 1, len);
+    }
+    return (ctx.smaCache[len] = out);
+  }
+
+  /** Strategy catalog. Each returns decide(i, k, cash) -> invest all savings now? */
+  const STRATEGIES = {
+    monthly: {
+      name: "Buy every month",
+      describe: () => "Invest each $1 the month it arrives.",
+      make: () => () => true,
+    },
+    dip: {
+      name: "Buy the dip",
+      param: { label: "Buy when below", min: 50, max: 99, step: 1, def: 90, fmt: (v) => v + "% of record high" },
+      describe: (v) => `Hold cash until the index is below ${v}% of its all-time high, then invest all savings.`,
+      make: (ctx, v) => { const t = v / 100; return (i) => ctx.P[i] < t * ctx.ath[i]; },
+    },
+    ma: {
+      name: "Below moving average",
+      param: { label: "Average length", min: 2, max: 36, step: 1, def: 12, fmt: (v) => v + " months" },
+      describe: (v) => `Invest all savings whenever the index is below its ${v}-month moving average.`,
+      make: (ctx, v) => { const m = sma(ctx, v); return (i) => ctx.P[i] < m[i]; },
+    },
+    saveup: {
+      name: "Save up, then invest",
+      param: { label: "Invest when savings reach", min: 2, max: 60, step: 1, def: 12, fmt: (v) => "$" + v },
+      describe: (v) => `Let cash pile up and invest it all once savings reach $${v}.`,
+      make: (ctx, v) => (i, k, cash) => cash >= v - 1e-9,
+    },
+    random: {
+      name: "Random",
+      param: { label: "Chance of investing each month", min: 5, max: 95, step: 5, def: 50, fmt: (v) => v + "%" },
+      describe: (v) => `Each month, invest all savings with a ${v}% chance (averaged over 25 random runs).`,
+      make: (ctx, v, seed) => { const r = rng(seed); const p = v / 100; return () => r() < p; },
+      runs: 25,
+    },
+    never: {
+      name: "Never invest",
+      describe: () => "Keep everything in savings.",
+      make: () => () => false,
+    },
+  };
+
+  /** Run one decision rule over [s, s+n). Returns final portfolio value. */
+  function run(ctx, s, n, decide) {
+    const { P, divf, cashf } = ctx;
+    let cash = 0, sh = 0;
+    for (let k = 0; k < n; k++) {
+      const i = s + k;
+      if (k) { sh *= divf[i]; cash *= cashf[i - 1]; }
+      cash += 1;
+      if (cash > 0 && decide(i, k, cash)) { sh += cash / P[i]; cash = 0; }
+    }
+    return cash + sh * P[s + n - 1];
+  }
+
+  /** Final value of a catalog strategy, averaging random ones over several seeds. */
+  function runStrategy(ctx, s, n, key, value) {
+    const st = STRATEGIES[key];
+    const runs = st.runs || 1;
+    let tot = 0;
+    for (let r = 0; r < runs; r++) tot += run(ctx, s, n, st.make(ctx, value, 7919 * (s + 1) + r * 104729));
+    return tot / runs;
+  }
+
+  /**
+   * Random players: each draws its own p ~ U(0,1) and invests all savings with probability p
+   * each month. Returns sorted final values (Float64Array of length m).
+   */
+  function randomFinals(ctx, s, n, m, seed) {
+    const { P, divf, cashf } = ctx;
+    const r = rng(seed);
+    const out = new Float64Array(m);
+    for (let j = 0; j < m; j++) {
+      const p = r();
+      let cash = 0, sh = 0;
+      for (let k = 0; k < n; k++) {
+        const i = s + k;
+        if (k) { sh *= divf[i]; cash *= cashf[i - 1]; }
+        cash += 1;
+        if (r() < p) { sh += cash / P[i]; cash = 0; }
+      }
+      out[j] = cash + sh * P[s + n - 1];
+    }
+    out.sort();
+    return out;
+  }
+
+  /** Percentile (0-100) of value v within sorted sample arr[off .. off+m): ties count half. */
+  function percentile(arr, v, off = 0, m = arr.length - off) {
+    const tol = Math.abs(v) * 1e-9;
+    let lo = off, hi = off + m;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < v - tol) lo = mid + 1; else hi = mid; }
+    const below = lo - off;
+    let eq = lo;
+    hi = off + m;
+    while (eq < hi) { const mid = (eq + hi) >> 1; if (arr[mid] <= v + tol) eq = mid + 1; else hi = mid; }
+    return (100 * (below + 0.5 * (eq - lo))) / m;
+  }
+
+  function quantile(sortedArr, q, off = 0, m = sortedArr.length - off) {
+    const x = q * (m - 1), a = Math.floor(x), b = Math.min(m - 1, a + 1);
+    return sortedArr[off + a] + (sortedArr[off + b] - sortedArr[off + a]) * (x - a);
+  }
+
+  function grade(pct) {
+    if (pct >= 95) return "A+";
+    if (pct >= 85) return "A";
+    if (pct >= 70) return "B";
+    if (pct >= 50) return "C";
+    if (pct >= 30) return "D";
+    return "F";
+  }
+
+  /**
+   * History-wide sweep: for every start month, the buy-every-month value and m sorted random
+   * finals. onProgress(fraction) is called periodically.
+   */
+  function sweep(data, settings, years, m, onProgress) {
+    const ctx = prepare(data, settings);
+    const n = years * 12;
+    const periods = ctx.n - n + 1;
+    const dca = new Float64Array(periods);
+    const rand = new Float64Array(periods * m);
+    const monthly = STRATEGIES.monthly.make();
+    for (let s = 0; s < periods; s++) {
+      dca[s] = run(ctx, s, n, monthly);
+      rand.set(randomFinals(ctx, s, n, m, 1000003 + s), s * m);
+      if (onProgress && s % 40 === 0) onProgress(s / periods);
+    }
+    return { periods, n, m, dca, rand };
+  }
+
+  root.Sim = { rng, prepare, run, runStrategy, randomFinals, percentile, quantile, grade, sweep, STRATEGIES };
+})(typeof globalThis !== "undefined" ? globalThis : self);
