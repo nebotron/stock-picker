@@ -71,7 +71,9 @@ function newGame(config) {
 }
 
 const price = (i) => DATA.price[i];
-const monthlyRate = () => Math.pow(1 + cfg.apy, 1 / 12);
+// Annual cash rate for month i: the historical risk-free rate, or a fixed rate from setup.
+const annualRate = (i) => (cfg.apy === "hist" ? DATA.rate[i] / 100 : cfg.apy);
+const monthlyRate = (i) => Math.pow(1 + annualRate(i), 1 / 12);
 
 function deposit() {
   const p = price(g.idx);
@@ -131,7 +133,7 @@ function advance() {
     g.shares *= f;
     g.bmShares *= f;
   }
-  const r = monthlyRate();
+  const r = monthlyRate(i - 1);       // cash earns last month's rate over the month
   g.cash *= r;
   g.saveCash *= r;
   deposit();
@@ -171,7 +173,8 @@ function updateUI() {
   setVal("s-progress", `Month ${k + 1} of ${cfg.n}`);
 
   setVal("s-cash", fmtMoney(g.cash));
-  setVal("s-apy", cfg.apy ? `earning ${(cfg.apy * 100).toFixed(0)}% / yr` : "earning 0%");
+  const ar = annualRate(g.idx);
+  setVal("s-apy", `earning ${(ar * 100).toFixed(cfg.apy === "hist" ? 2 : 0)}% / yr` + (cfg.apy === "hist" ? " (T-bill)" : ""));
   setVal("s-invested", fmtMoney(g.shares * p));
   const pct = h.you > 0 ? (g.shares * p) / h.you : 0;
   setVal("s-shares", `${(pct * 100).toFixed(0)}% of your money`);
@@ -618,7 +621,7 @@ function readSetup() {
   return {
     s, n,
     blind: era === "random",
-    apy: +$("opt-apy").value,
+    apy: $("opt-apy").value === "hist" ? "hist" : +$("opt-apy").value,
     div: $("opt-div").checked,
     stepMode: $("opt-stepmode").checked,
   };

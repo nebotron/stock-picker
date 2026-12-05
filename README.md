@@ -17,19 +17,24 @@ dollar in the market the month it arrives. Can you time the market well enough t
   always-invested market portfolio. The lower chart tracks you vs. the market vs. never investing.
 
 Setup options: a **mystery period** (random start, dates and price level hidden until the end)
-or a chosen start year; 10–40 year games; savings interest of 0/2/4% a year; and whether
+or a chosen start year; 10–40 year games; savings interest at the historical risk-free rate
+(the default) or a fixed 0/2/4% a year; and whether
 dividends are reinvested (total return) or ignored (price only).
 
 ## Data
 
-`data/sp500.json` is built from Robert Shiller's monthly S&P Composite dataset
-(monthly average prices and annualized dividends), as mirrored by
-[datasets/s-and-p-500](https://github.com/datasets/s-and-p-500). To refresh it:
+`data/sp500.json` is built by `scripts/build_data.py` from:
 
-```bash
-curl -sSL -o /tmp/sp500.csv https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv
-python3 scripts/build_data.py /tmp/sp500.csv
-```
+- **S&P 500 prices and dividends:** Robert Shiller's monthly S&P Composite (monthly average prices,
+  annualized dividends), as mirrored by [datasets/s-and-p-500](https://github.com/datasets/s-and-p-500).
+- **Risk-free cash rate** (what your savings earn by default), from FRED:
+  - 1934–present: 3-month Treasury bill rate (`TB3MS`)
+  - 1920–1933: 3–6 month Treasury notes and certificates (NBER, `M1329AUSM193NNBR`)
+  - 1871–1919: no T-bills existed, so the New York commercial paper rate (NBER, `M13002US35620M156NNBR`)
+    minus its median premium over Treasury notes in 1920–33 (about 1.2 points)
+
+The script's docstring lists the download URLs. Run it as
+`python3 scripts/build_data.py sp500.csv TB3MS.csv TNOTE.csv CP.csv`.
 
 ## Running locally
 

@@ -100,6 +100,7 @@
 
     <p class="footnote">
       Data: Robert Shiller's monthly S&amp;P Composite (1871–present, monthly average prices).
+      Savings earn the risk-free rate of the time: 3-month T-bills from 1934, short-term Treasury notes 1920–33, and the commercial-paper rate less its typical premium before that (FRED / NBER).
       Each month $1 lands in your savings account. The “market” player invests every $1 the month it arrives.
       Trades happen at the month's price shown on the chart. No fees or taxes.
     </p>
@@ -132,8 +133,9 @@
         <legend>Rules</legend>
         <label class="select-label">Savings account interest
           <select id="opt-apy">
+            <option value="hist" selected>Historical risk-free rate (T-bills)</option>
             <option value="0">0% (under the mattress)</option>
-            <option value="0.02" selected>2% a year</option>
+            <option value="0.02">2% a year</option>
             <option value="0.04">4% a year</option>
           </select>
         </label>
