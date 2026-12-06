@@ -237,7 +237,6 @@ function updateUI() {
 
   $("invest-amt").disabled = g.over || g.bankrupt;
   updateTradePreview();
-  $("btn-end").disabled = g.over;
   $("btn-results").hidden = !g.over;
   drawCrowd();
 }
@@ -615,11 +614,6 @@ function wire() {
     const v = $("results").returnValue;
     if (v === "new") newGame(readSetup());
   });
-  $("btn-new").onclick = () => {
-    if (g && !g.over && g.idx > cfg.s && !confirm("Abandon this game and start a new one?")) return;
-    newGame(readSetup());
-  };
-  $("btn-end").onclick = () => { if (g && !g.over && confirm("End the game here and see your results?")) finish(); };
 
   bindHover($("crowd-hist"), drawCrowd);
   window.addEventListener("resize", drawCrowd);

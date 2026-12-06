@@ -22,7 +22,7 @@ Enter) to do it and move on. The box starts each month at $1.
 Cash earns the historical risk-free rate (T-bills); debt costs that rate plus about 0.17% a month,
 and the monthly $1 pays it down. If a market drop pushes you over 1.5x, stock is sold automatically
 (a margin call); if your portfolio value reaches zero you're bankrupt. Dividends are reinvested.
-The game has no fixed length: play until you press **End game** or the data runs out.
+The game has no fixed length: it runs until the data runs out (or you go bankrupt).
 
 The page shows:
 

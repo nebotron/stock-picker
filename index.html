@@ -71,8 +71,6 @@
       </div>
       <div class="btn-group">
         <button class="btn" id="btn-results" hidden>Show results</button>
-        <button class="btn" id="btn-end" title="Stop here and see how you did">End game</button>
-        <button class="btn" id="btn-new" title="Start over at a new random month">New game</button>
       </div>
     </section>
 
@@ -106,10 +104,9 @@
           Dividends are reinvested.</li>
         <li>If the market falls and you're over 1.5x, stock is sold automatically to bring you back to 1.5x (a margin call).
           If your portfolio value reaches zero, you're bankrupt and the game ends.</li>
-        <li>Play as long as you like: press <b>End game</b> to stop, or play until the data runs out. Your score is your
-          percentile among 1,000 random players who each month invest a random amount between selling everything and the
-          1.5x maximum
-          (A+ 95+, A 85+, B 70+, C 50+, D 30+, F below 30).</li>
+        <li>The game runs until the data runs out (or you go bankrupt). The histogram below shows where you stand each month;
+          your final grade is your percentile among 1,000 random players who each month invest a random amount between
+          selling everything and the 1.5x maximum (A+ 95+, A 85+, B 70+, C 50+, D 30+, F below 30).</li>
       </ul>
       <p class="footnote">Data: Robert Shiller's monthly S&amp;P Composite (monthly average prices) and FRED / NBER short-term rates.
         Your game (settings, each month's decision and the results, under a random anonymous ID) is saved for research.</p>
