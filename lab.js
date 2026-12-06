@@ -8,13 +8,10 @@ const Lab = (() => {
   let worker = null, pending = null, reqId = 0;
   let current = null;                  // evaluated view data for redraws
 
-  const settings = () => ({
-    years: +$("lab-years").value,
-    apy: $("lab-apy").value === "hist" ? "hist" : +$("lab-apy").value,
-    div: $("lab-div").checked,
-  });
-  const keyOf = (st) => `${st.years}|${st.apy}|${st.div}`;
-  const ctxFor = (st) => (ctxCache[`${st.apy}|${st.div}`] ||= Sim.prepare(DATA, st));
+  // Fixed rules, as in the game: historical risk-free rate on cash, dividends reinvested.
+  const settings = () => ({ years: +$("lab-years").value, apy: "hist", div: true });
+  const keyOf = (st) => `${st.years}`;
+  const ctxFor = () => (ctxCache.main ||= Sim.prepare(DATA));
 
   function init() {
     const sel = $("lab-strategy");
@@ -22,7 +19,7 @@ const Lab = (() => {
     sel.value = "dip";
     sel.onchange = () => { syncParam(true); evaluate(); };
     $("lab-param").oninput = () => { syncParam(false); scheduleEval(); };
-    for (const id of ["lab-years", "lab-apy", "lab-div"]) $(id).onchange = () => refresh();
+    $("lab-years").onchange = () => refresh();
     syncParam(true);
 
     worker = new Worker("worker.js");
@@ -30,11 +27,7 @@ const Lab = (() => {
     worker.onmessage = onWorker;
 
     const redraw = () => draw();
-    bindHover($("lab-line"), redraw, (x) => {
-      if (!current) return;
-      const s = $("lab-line")._pick(x);
-      startGameAt(s, current.st);
-    });
+    bindHover($("lab-line"), redraw);
     bindHover($("lab-bars"), redraw);
     window.addEventListener("resize", redraw);
   }
@@ -142,6 +135,7 @@ const Lab = (() => {
       ["dip", 80, null],
       ["ma", 12, null],
       ["saveup", 12, null],
+      ["lever", Sim.MAX_LEVERAGE, css("--series-lev")],
       ["never", undefined, css("--series-save")],
     ];
     const rows = [];

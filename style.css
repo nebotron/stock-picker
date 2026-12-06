@@ -13,6 +13,8 @@
   --series-mkt: #e76624;     /* slot 2 orange */
   --series-save: #00a888;    /* slot 3 aqua */
   --series-dip: #9887ef;     /* slot 7 violet */
+  --series-lev: #e24d8b;     /* slot 5 magenta */
+  --warn: #d28e05;
   --random: #6b6b6b;         /* neutral: the random-player distribution */
   --band: rgba(156, 156, 156, 0.18);
   --price: #d8d8d8;
@@ -181,3 +183,15 @@ select { background: var(--surface-2); color: var(--text-primary); border: 1px s
   .results-table { font-size: .85rem; }
   .modal { padding: 18px 16px; }
 }
+
+/* Trade controls */
+.trade-box { display: flex; flex-direction: column; gap: 6px; }
+.trade-box input[type=range] { width: 160px; accent-color: #338ced; }
+.trade-info { font-size: .82rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+#trade-preview { color: var(--text-primary); }
+.rules { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .88rem; line-height: 1.45; color: var(--text-secondary); }
+.rules b { color: var(--text-primary); font-weight: 600; }
+.decision-head { font-size: .92rem; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.decision-head .muted { font-size: .82rem; }
+.controls .or { color: var(--text-secondary); font-size: .85rem; margin: 0 2px; }
+.btn.noop { opacity: .6; }

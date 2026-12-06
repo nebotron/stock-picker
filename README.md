@@ -8,18 +8,20 @@ dollar in the market the month it arrives. Can you time the market well enough t
 
 ## How to play
 
-- The index chart scrolls forward one month at a time (pause, step, or change speed anytime).
-- **Invest all cash** (`B`) / **Invest ½** — move savings into the index at this month's price.
-- **Sell ½** / **Sell all** (`S`) — move shares back into savings.
-- **Auto-invest** (`A`) — invest each new dollar automatically.
-- `Space` pauses, `N` / `→` advances one month (or use turn-based mode in the setup).
-- The scoreboard shows your savings, invested value, total portfolio, and the
-  always-invested market portfolio. The lower chart tracks you vs. the market vs. never investing.
+The game is **turn based** and always starts at a random month, with dates hidden until the end.
+Each month $1 lands in your cash account and you make one decision, a number from **−1 to +1**:
 
-Setup options: a **mystery period** (random start, dates and price level hidden until the end)
-or a chosen start year; 10–40 year games; savings interest at the historical risk-free rate
-(the default) or a fixed 0/2/4% a year; and whether
-dividends are reinvested (total return) or ignored (price only).
+- **+1** buys as much stock as allowed: all your cash, plus borrowing up to **1.5x leverage**
+  (stock worth 1.5 × your net worth, so debt is at most 50% of net worth). +0.5 uses half of that.
+- **−1** sells all your stock; −0.5 sells half. **0** holds.
+- Keys: `B` = +1, `H` = 0, `S` = −1, or set the slider (`←`/`→`) and press `Enter`.
+
+Cash earns the historical risk-free rate (T-bills). A loan costs that rate + 2% a year, and the
+monthly $1 pays it down. If a market drop pushes you over 1.5x, stock is sold automatically (a margin
+call); if your net worth reaches zero you're bankrupt. Dividends are always reinvested.
+
+The scoreboard shows cash or loan, stock and leverage, your net worth, and the market player, who
+invests every $1 the month it arrives. The lower chart tracks you vs. the market vs. never investing.
 
 ## Your rating
 
@@ -38,6 +40,7 @@ The **Strategy Lab** tab tests a rule across every historical start date for a c
 - Below moving average: invest when the index is under its N-month average
 - Save up, then invest: invest once savings reach $K
 - Random: invest with a fixed chance each month
+- Leveraged, every month: invest everything and borrow up to a target leverage (1.0–1.5x)
 - Never invest
 
 For each start date it ranks the rule against 250 random players, computed in a Web Worker. It then

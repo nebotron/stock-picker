@@ -12,8 +12,8 @@ let DATA = null;       // { start: "1871-01", price: [], dividend: [] }
 let startYear = 1871, startMonth = 0;
 let cfg = null;        // game configuration
 let g = null;          // live game state
-let running = false;
-let lastTick = 0;
+let lastTick = 0;      // time of the last month change (for the scroll animation)
+const ANIM_MS = 380;
 let reveal = false;    // show real dates (after game ends or if not blind)
 const view = { yMin: null, yMax: null, pfMax: null };
 const hover = { price: null, pf: null };
@@ -29,11 +29,12 @@ function monthOf(i) { return (startMonth + i) % 12; }
 
 function newGame(config) {
   cfg = config;
-  reveal = !cfg.blind;
+  reveal = false;
   const s = cfg.s;
   g = {
     idx: s,
-    cash: 0, shares: 0,      // player
+    cash: 0, shares: 0,      // player; negative cash is a loan
+    interestPaid: 0, peakLev: 0, bankrupt: false,
     bmShares: 0,             // benchmark: invests every $1 immediately
     saveCash: 0,             // baseline: never invests
     contributed: 0,
@@ -41,20 +42,32 @@ function newGame(config) {
     trades: [],
     investedFracSum: 0,
     over: false,
-    auto: $("opt-auto").checked,
+    decisions: [],           // one per month: { m, x, amt } (amt: + bought / - sold, dollars)
   };
   view.yMin = view.yMax = view.pfMax = null;
   deposit();
-  running = !cfg.stepMode;
-  lastTick = performance.now() + (cfg.stepMode ? 0 : 700); // brief pause before the first tick
-  $("price-title").textContent = cfg.blind ? "Mystery index (start = 100)" : "S&P 500";
+  lastTick = performance.now();
+  $("trade-x").value = 0;
+  $("price-title").textContent = "Mystery index (start = 100)";
   updateUI();
 }
 
 const price = (i) => DATA.price[i];
-// Annual cash rate for month i: the historical risk-free rate, or a fixed rate from setup.
-const annualRate = (i) => (cfg.apy === "hist" ? DATA.rate[i] / 100 : cfg.apy);
+// Cash always earns the historical risk-free rate; loans cost that rate + Sim.LOAN_SPREAD.
+const annualRate = (i) => DATA.rate[i] / 100;
+const loanRate = (i) => annualRate(i) + Sim.LOAN_SPREAD;
 const monthlyRate = (i) => Math.pow(1 + annualRate(i), 1 / 12);
+const monthlyLoanRate = (i) => Math.pow(1 + loanRate(i), 1 / 12);
+
+const equity = () => g.cash + g.shares * price(g.idx);
+const leverage = () => { const e = equity(); return e > 0 ? (g.shares * price(g.idx)) / e : 0; };
+/** Most stock you can buy right now: all cash plus borrowing up to MAX_LEVERAGE x net worth. */
+const buyingPower = () => Math.max(0, Sim.MAX_LEVERAGE * equity() - g.shares * price(g.idx));
+
+/** Trade x in [-1, 1]: +1 buys the full buying power, -1 sells all stock, in between scales. */
+function tradeAmount(x) {
+  return x >= 0 ? x * buyingPower() : x * g.shares * price(g.idx);
+}
 
 function deposit() {
   const p = price(g.idx);
@@ -62,8 +75,8 @@ function deposit() {
   g.saveCash += 1;
   g.contributed += 1;
   g.bmShares += 1 / p;
-  if (g.auto && g.cash > 0) buy(g.cash, true);
   record();
+  g.peakLev = Math.max(g.peakLev, leverage());
 }
 
 function record() {
@@ -81,13 +94,31 @@ function record() {
 
 function buy(amount, silent) {
   if (!g || g.over) return;
-  amount = Math.min(amount, g.cash);
+  amount = Math.min(amount, buyingPower());
   if (amount < 0.005) return;
   g.cash -= amount;
   g.shares += amount / price(g.idx);
   if (!silent) g.trades.push({ i: g.idx, type: "buy", amt: amount });
   record();
+  g.peakLev = Math.max(g.peakLev, leverage());
   updateUI();
+}
+
+/** The player's one decision for this month: trade x in [-1, 1], then move to the next month. */
+function decide(x) {
+  if (!g || g.over || g.bankrupt || g.idx >= cfg.s + cfg.n - 1) return;
+  x = clamp(+x || 0, -1, 1);
+  const before = g.shares * price(g.idx);
+  trade(x);
+  g.decisions.push({ m: g.idx - cfg.s, x, amt: +(g.shares * price(g.idx) - before).toFixed(6) });
+  advance();
+}
+
+function trade(x) {
+  if (!g || g.over) return;
+  x = clamp(x, -1, 1);
+  if (x > 0) buy(tradeAmount(x));
+  else if (x < 0) sell(-x);
 }
 
 function sell(fraction) {
@@ -109,26 +140,51 @@ function advance() {
   g.investedFracSum += g.hist[g.idx - cfg.s].invFrac;
   g.idx++;
   const i = g.idx;
-  if (cfg.div) {
+  {                                   // dividends are always reinvested
     const f = 1 + DATA.dividend[i] / 12 / price(i);   // dividends reinvested at this month's price
     g.shares *= f;
     g.bmShares *= f;
   }
   const r = monthlyRate(i - 1);       // cash earns last month's rate over the month
-  g.cash *= r;
+  if (g.cash >= 0) g.cash *= r;
+  else {                              // a loan accrues interest at the risk-free rate + spread
+    const before = g.cash;
+    g.cash *= monthlyLoanRate(i - 1);
+    g.interestPaid += before - g.cash;
+  }
   g.saveCash *= r;
+  marginCheck();                      // the market moved: enforce the leverage cap first
+  if (g.bankrupt) { record(); lastTick = performance.now(); updateUI(); return; }
   deposit();
   lastTick = performance.now();
   updateUI();
-  if (g.idx >= last) setTimeout(finish, Math.min(+$("opt-speed").value, 400) + 250);
+  if (g.idx >= last) setTimeout(finish, ANIM_MS + 250);
+}
+
+/** Enforce the leverage cap after the market moves: sell down to MAX_LEVERAGE, or go bankrupt. */
+function marginCheck() {
+  const p = price(g.idx);
+  const e = equity();
+  if (g.shares <= 0) return;
+  if (e <= 0) {
+    g.trades.push({ i: g.idx, type: "margin", amt: g.shares * p });
+    g.cash = e; g.shares = 0; g.bankrupt = true;
+    setTimeout(finish, ANIM_MS + 250);
+    return;
+  }
+  const over = g.shares * p - Sim.MAX_LEVERAGE * e;
+  if (over > 1e-9) {
+    g.shares -= over / p;
+    g.cash += over;
+    g.trades.push({ i: g.idx, type: "margin", amt: over });
+  }
 }
 
 function finish() {
   if (g.over) return;
   g.over = true;
-  running = false;
   reveal = true;
-  if (cfg.blind) $("price-title").textContent = "Revealed: S&P 500 (start = 100)";
+  $("price-title").textContent = "Revealed: S&P 500 (start = 100)";
   g.investedFracSum += g.hist[g.idx - cfg.s].invFrac;
   updateUI();
   showResults();
@@ -153,12 +209,13 @@ function updateUI() {
   else setVal("s-date", `Year ${Math.floor(k / 12) + 1} · Mo ${(k % 12) + 1}`);
   setVal("s-progress", `Month ${k + 1} of ${cfg.n}`);
 
-  setVal("s-cash", fmtMoney(g.cash));
-  const ar = annualRate(g.idx);
-  setVal("s-apy", `earning ${(ar * 100).toFixed(cfg.apy === "hist" ? 2 : 0)}% / yr` + (cfg.apy === "hist" ? " (T-bill)" : ""));
+  const loan = g.cash < -0.005;
+  $("s-cash-label").textContent = loan ? "Loan" : "Cash";
+  setVal("s-cash", loan ? fmtMoney(-g.cash) : fmtMoney(Math.max(0, g.cash)), loan ? "down" : null);
+  setVal("s-apy", loan ? `costs ${(loanRate(g.idx) * 100).toFixed(2)}% / yr` : `earns ${(annualRate(g.idx) * 100).toFixed(2)}% / yr`);
+  setVal("s-rates", `Cash earns ${(annualRate(g.idx) * 100).toFixed(2)}% · loans cost ${(loanRate(g.idx) * 100).toFixed(2)}%`);
   setVal("s-invested", fmtMoney(g.shares * p));
-  const pct = h.you > 0 ? (g.shares * p) / h.you : 0;
-  setVal("s-shares", `${(pct * 100).toFixed(0)}% of your money`);
+  setVal("s-shares", `${leverage().toFixed(2)}x leverage · can buy ${fmtMoney(g.over ? 0 : buyingPower())}`);
 
   setVal("s-you", fmtMoney(h.you));
   setVal("s-you-ret", `${fmtPct(h.you / h.contrib - 1)} on contributions`, h.you >= h.contrib ? "up" : "down");
@@ -169,15 +226,29 @@ function updateUI() {
   setVal("s-diff", (d >= 0 ? "+" : "") + fmtMoney(d), d >= 0 ? "up" : "down");
   setVal("s-contrib", h.mkt > 0 ? `${fmtPct(h.you / h.mkt - 1)} · ${fmtMoney(h.contrib)} put in` : "—");
 
-  $("btn-buy-all").disabled = g.over || g.cash < 0.005;
-  $("btn-buy-half").disabled = g.over || g.cash < 0.01;
-  $("btn-sell-all").disabled = g.over || g.shares * p < 0.005;
-  $("btn-sell-half").disabled = g.over || g.shares * p < 0.01;
-  $("btn-step").disabled = g.over;
-  $("btn-play").hidden = cfg.stepMode && !g.over;
-  $("btn-play").textContent = "";
-  $("btn-play").append(g.over ? "Results" : running ? "Pause" : "Play");
-  if (!g.over) { const kb = document.createElement("kbd"); kb.textContent = "Space"; $("btn-play").append(kb); }
+  const canBuy = !g.over && buyingPower() >= 0.005, canSell = !g.over && g.shares * p >= 0.005;
+  for (const b of document.querySelectorAll("[data-x]")) {
+    const x = +b.dataset.x;
+    b.disabled = g.over || g.bankrupt;
+    b.classList.toggle("noop", x > 0 ? !canBuy : x < 0 ? !canSell : false);
+  }
+  updateTradePreview();
+  $("btn-results").hidden = !g.over;
+}
+
+function updateTradePreview() {
+  if (!g) return;
+  const x = +$("trade-x").value;
+  $("trade-x-val").textContent = (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2);
+  const amt = tradeAmount(x);
+  let text;
+  if (Math.abs(amt) < 0.005) text = x > 0 ? "Nothing to buy (at the leverage limit)" : x < 0 ? "No stock to sell" : "Hold";
+  else if (amt > 0) {
+    const borrow = Math.max(0, amt - Math.max(0, g.cash));
+    text = `Buy ${fmtMoney(amt)}` + (borrow >= 0.005 ? ` (borrow ${fmtMoney(borrow)})` : "");
+  } else text = `Sell ${fmtMoney(-amt)}` + (g.cash < 0 ? " (repays loan first)" : "");
+  $("trade-preview").textContent = text;
+  $("btn-trade").disabled = g.over;
 }
 
 function flash(id) {
@@ -196,19 +267,20 @@ function showResults() {
   const d = h.you - h.mkt;
   const rel = h.you / h.mkt - 1;
   let headline;
-  if (Math.abs(rel) < 0.005) headline = "Dead heat with the market";
+  if (g.bankrupt) headline = `Wiped out by a margin call in year ${Math.floor((g.idx - cfg.s) / 12) + 1}`;
+  else if (Math.abs(rel) < 0.005) headline = "Dead heat with the market";
   else if (d > 0) headline = `You beat the market by ${fmtMoney(d)} 🎉`;
   else headline = `The market beat you by ${fmtMoney(-d)}`;
   $("r-headline").textContent = headline;
   $("r-period").textContent =
     `${dateLabel(cfg.s)} – ${dateLabel(cfg.s + cfg.n - 1)} · ${cfg.n / 12} years · ` +
-    `index went from ${fmtNum(price(cfg.s))} to ${fmtNum(price(cfg.s + cfg.n - 1))}` +
-    (cfg.div ? " (plus dividends)" : "");
+    `index went from ${fmtNum(price(cfg.s))} to ${fmtNum(price(cfg.s + cfg.n - 1))} (plus dividends)`;
 
   // Rate the game against random players on the same period and settings.
-  const ctx = Sim.prepare(DATA, { apy: cfg.apy, div: cfg.div });
+  const ctx = Sim.prepare(DATA);
   const rand = Sim.randomFinals(ctx, cfg.s, cfg.n, RANDOM_RUNS, 12345 + cfg.s);
   const dip = Sim.runStrategy(ctx, cfg.s, cfg.n, "dip", 90);
+  const lev = Sim.runStrategy(ctx, cfg.s, cfg.n, "lever", Sim.MAX_LEVERAGE);
   const pct = (v) => Sim.percentile(rand, v);
   const youPct = pct(h.you);
   const gr = Sim.grade(youPct);
@@ -224,6 +296,7 @@ function showResults() {
     ["You", h.you, css("--series-you")],
     ["Market (buy every month)", h.mkt, css("--series-mkt")],
     ["Buy the dip (below 90% of record)", dip, css("--series-dip")],
+    [`Buy every month at ${Sim.MAX_LEVERAGE}x leverage`, lev, css("--series-lev")],
     ["Savings only", h.save, css("--series-save")],
     ["Typical random player", randMed, css("--random")],
   ];
@@ -250,9 +323,11 @@ function showResults() {
   const buys = g.trades.filter((t) => t.type === "buy").length;
   const sells = g.trades.filter((t) => t.type === "sell").length;
   $("r-note").textContent =
-    `On average ${(avgInv * 100).toFixed(0)}% of your money was invested. ` +
+    `On average your stock was ${(avgInv * 100).toFixed(0)}% of your net worth. ` +
     `You made ${buys} buy${buys === 1 ? "" : "s"} and ${sells} sale${sells === 1 ? "" : "s"}` +
-    (g.auto ? " (plus auto-invested dollars)." : ".") +
+    "." +
+    ` Peak leverage ${g.peakLev.toFixed(2)}x; loan interest paid ${fmtMoney(g.interestPaid)}` +
+    (g.trades.some((t) => t.type === "margin") ? `; ${g.trades.filter((t) => t.type === "margin").length} margin call(s).` : ".") +
     ` Each random player picks its own chance p (0–100%) of investing all savings in a given month.`;
 
   // Histogram of random players' results relative to the market.
@@ -272,6 +347,7 @@ function showResults() {
     markers: [
       { x: 0, label: "Market", color: css("--series-mkt") },
       { x: dip / h.mkt - 1, label: "Buy the dip", color: css("--series-dip") },
+      { x: lev / h.mkt - 1, label: `${Sim.MAX_LEVERAGE}x`, color: css("--series-lev") },
       { x: rel, label: "You", color: css("--series-you") },
     ],
   };
@@ -310,8 +386,7 @@ function logTicks(min, max) {
 function ease(t) { return 1 - Math.pow(1 - t, 3); }
 
 function animFrac(now) {
-  const dur = Math.min(+$("opt-speed").value, 420);
-  return ease(clamp((now - lastTick) / dur, 0, 1));
+  return ease(clamp((now - lastTick) / ANIM_MS, 0, 1));
 }
 
 function drawPrice(now) {
@@ -323,7 +398,7 @@ function drawPrice(now) {
   const disp = g.idx - 1 + f;                     // animated "now" position
   const windowN = W < 520 ? 120 : WINDOW_MONTHS;
   const xEnd = disp + 1, xStart = xEnd - windowN;
-  const norm = cfg.blind ? 100 / price(cfg.s) : 1;
+  const norm = 100 / price(cfg.s);
   const val = (i) => price(i) * norm;
   const logOn = $("opt-log").checked;
   const tf = logOn ? Math.log : (v) => v;
@@ -434,7 +509,7 @@ function drawPrice(now) {
     if (t.type === "buy") { ctx.moveTo(x, y + 8); ctx.lineTo(x - s, y + 8 + s * 1.5); ctx.lineTo(x + s, y + 8 + s * 1.5); }
     else { ctx.moveTo(x, y - 8); ctx.lineTo(x - s, y - 8 - s * 1.5); ctx.lineTo(x + s, y - 8 - s * 1.5); }
     ctx.closePath();
-    ctx.fillStyle = t.type === "buy" ? youC : badC;
+    ctx.fillStyle = t.type === "buy" ? youC : t.type === "margin" ? css("--warn") : badC;
     ctx.strokeStyle = css("--surface-1"); ctx.lineWidth = 2;
     ctx.stroke(); ctx.fill();
   }
@@ -471,7 +546,7 @@ function drawPrice(now) {
       tip.append(hd, body);
       for (const t of trades) {
         const d = document.createElement("div");
-        d.textContent = (t.type === "buy" ? "▲ Bought " : "▼ Sold ") + fmtMoney(t.amt);
+        d.textContent = (t.type === "buy" ? "▲ Bought " : t.type === "margin" ? "▼ Margin call sold " : "▼ Sold ") + fmtMoney(t.amt);
         tip.append(d);
       }
       placeTip(tip, x, y, W);
@@ -593,7 +668,6 @@ function drawPortfolio(now) {
 /* ---------- Main loop ---------- */
 
 function frame(now) {
-  if (g && running && !g.over && !cfg.stepMode && now - lastTick >= +$("opt-speed").value) advance();
   drawPrice(now);
   drawPortfolio(now);
   requestAnimationFrame(frame);
@@ -603,59 +677,21 @@ function frame(now) {
 
 function lastIndex() { return DATA.price.length - 1; }
 
-function fillYearSelect() {
-  const n = +$("opt-years").value * 12;
-  const sel = $("opt-year");
-  const prev = +sel.value || 1990;
-  sel.innerHTML = "";
-  const firstYear = yearOf(12);              // keep at least a year of history visible
-  const lastStart = lastIndex() - n + 1;
-  for (let y = firstYear; ; y++) {
-    const idx = (y - startYear) * 12 - startMonth;
-    if (idx > lastStart) break;
-    const o = document.createElement("option");
-    o.value = y; o.textContent = y;
-    sel.append(o);
-  }
-  const opts = [...sel.options].map((o) => +o.value);
-  sel.value = String(opts.includes(prev) ? prev : opts[opts.length - 1]);
-}
 
 function readSetup() {
-  const years = +$("opt-years").value;
-  const n = years * 12;
-  const era = document.querySelector('input[name="era"]:checked').value;
-  let s;
-  if (era === "pick") {
-    s = (+$("opt-year").value - startYear) * 12 - startMonth;
-  } else {
-    const lo = MIN_HISTORY, hi = lastIndex() - n + 1;
-    s = lo + Math.floor(Math.random() * (hi - lo + 1));
-  }
-  return {
-    s, n,
-    blind: era === "random",
-    apy: $("opt-apy").value === "hist" ? "hist" : +$("opt-apy").value,
-    div: $("opt-div").checked,
-    stepMode: $("opt-stepmode").checked,
-  };
+  // Always a random start with dates hidden: the player never picks the period.
+  const n = +$("opt-years").value * 12;
+  const lo = MIN_HISTORY, hi = lastIndex() - n + 1;
+  const s = lo + Math.floor(Math.random() * (hi - lo + 1));
+  return { s, n };
 }
 
 function openSetup() {
-  running = false;
   $("setup").showModal();
 }
 
 /* ---------- Wiring ---------- */
 
-function togglePlay() {
-  if (!g) return;
-  if (g.over) { $("results").showModal(); return; }
-  if (cfg.stepMode) { advance(); return; }
-  running = !running;
-  if (running) lastTick = performance.now() - +$("opt-speed").value * 0.5;
-  updateUI();
-}
 
 function bindCanvasHover(canvas, keyName) {
   const set = (e) => {
@@ -668,28 +704,19 @@ function bindCanvasHover(canvas, keyName) {
 }
 
 function wire() {
-  $("btn-buy-all").onclick = () => { buy(g.cash); flash("btn-buy-all"); };
-  $("btn-buy-half").onclick = () => buy(g.cash / 2);
-  $("btn-sell-half").onclick = () => sell(0.5);
-  $("btn-sell-all").onclick = () => { sell(1); flash("btn-sell-all"); };
-  $("btn-play").onclick = togglePlay;
-  $("btn-step").onclick = () => advance();
-  $("opt-auto").onchange = (e) => {
-    if (!g) return;
-    g.auto = e.target.checked;
-    if (g.auto && g.cash > 0) buy(g.cash);
-  };
-  $("opt-years").onchange = fillYearSelect;
-  $("opt-year").onfocus = () => (document.querySelector('input[name="era"][value="pick"]').checked = true);
-  $("opt-year").onchange = () => (document.querySelector('input[name="era"][value="pick"]').checked = true);
+  for (const b of document.querySelectorAll("[data-x]")) {
+    b.onclick = () => { flash(b.id); decide(+b.dataset.x); };
+  }
+  $("trade-x").oninput = updateTradePreview;
+  $("btn-trade").onclick = () => { flash("btn-trade"); decide(+$("trade-x").value); };
+  $("btn-results").onclick = () => $("results").showModal();
 
   $("setup-form").addEventListener("submit", () => newGame(readSetup()));
   $("setup").addEventListener("cancel", (e) => { if (!g) e.preventDefault(); });
 
   $("results").addEventListener("close", () => {
     const v = $("results").returnValue;
-    if (v === "replay") newGame({ ...cfg });
-    else if (v === "new") openSetup();
+    if (v === "new") openSetup();
     else if (v === "lab") location.hash = "#lab";
   });
 
@@ -703,12 +730,16 @@ function wire() {
     if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!g) return;
     const k = e.key.toLowerCase();
-    if (k === "b") { buy(g.cash); flash("btn-buy-all"); }
-    else if (k === "s") { sell(1); flash("btn-sell-all"); }
-    else if (k === "a") { $("opt-auto").click(); }
-    else if (k === "n" || k === "arrowright") { advance(); }
-    else if (k === " ") { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); togglePlay(); }
-    else return;
+    if (e.target === $("trade-x") && (k === "arrowleft" || k === "arrowright")) return;  // native slider keys
+    if (k === "b") $("btn-q-buy").click();
+    else if (k === "s") $("btn-q-sell").click();
+    else if (k === "h" || k === "0") $("btn-q-hold").click();
+    else if (k === "enter") { e.preventDefault(); $("btn-trade").click(); }
+    else if (k === "arrowleft" || k === "arrowright") {
+      const sl = $("trade-x");
+      sl.value = clamp(+sl.value + (k === "arrowright" ? 0.05 : -0.05), -1, 1).toFixed(2);
+      updateTradePreview();
+    } else return;
   });
 }
 
@@ -717,7 +748,6 @@ async function init() {
   DATA = await res.json();
   [startYear, startMonth] = DATA.start.split("-").map(Number);
   startMonth -= 1;
-  fillYearSelect();
   wire();
   Lab.init();
   window.addEventListener("hashchange", route);
@@ -735,20 +765,10 @@ function route() {
   $("tab-lab").classList.toggle("active", lab);
   if (lab) {
     for (const d of document.querySelectorAll("dialog[open]")) d.close("nav");
-    if (running) { running = false; updateUI(); }
     Lab.show();
   } else if (!g && !$("setup").open) {
     openSetup();
   }
-}
-
-/** Start a game on a specific period (used by the Strategy Lab chart). */
-function startGameAt(s, st) {
-  if (location.hash === "#lab") history.pushState(null, "", location.pathname + location.search);
-  route();
-  if ($("setup").open) $("setup").close("nav");
-  newGame({ s, n: st.years * 12, blind: false, apy: st.apy, div: st.div, stepMode: false });
-  window.scrollTo(0, 0);
 }
 
 init().catch((err) => {

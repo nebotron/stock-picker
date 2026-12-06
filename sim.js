@@ -4,12 +4,17 @@
  * No DOM access, so it also runs inside a Web Worker.
  *
  * Rules match the game: in month k of a run starting at index s (i = s + k),
- *   1. if k > 0: shares grow by that month's dividend, cash earns last month's rate
- *   2. $1 arrives in savings
- *   3. the strategy decides whether to invest all savings at this month's price
- * Final value = cash + shares * price at the last month.
+ *   1. if k > 0: shares grow by that month's dividend (always reinvested); positive cash earns
+ *      last month's risk-free rate, a loan (negative cash) costs that rate + LOAN_SPREAD
+ *   2. $1 arrives in cash (paying down any loan)
+ *   3. the strategy decides: invest all cash (true), hold (false), or rebalance stock to a
+ *      target leverage L x net worth (a number, borrowing if needed, at most MAX_LEVERAGE)
+ * Final value = net worth = cash + shares * price at the last month (0 if bankrupt).
  */
 (function (root) {
+  const LOAN_SPREAD = 0.02;    // loans cost the risk-free rate + 2% a year
+  const MAX_LEVERAGE = 1.5;    // stock may be at most 1.5x net worth (debt up to 50% of net worth)
+
   // Small fast seeded PRNG (mulberry32) so results are reproducible.
   function rng(seed) {
     let a = seed >>> 0;
@@ -22,22 +27,25 @@
     };
   }
 
-  /** Precompute per-month factors for a settings combo { apy: "hist" | number, div: bool }. */
-  function prepare(data, settings) {
+  /** Precompute per-month factors. Settings default to the game's: historical rate, dividends. */
+  function prepare(data, settings = {}) {
+    settings = { apy: "hist", div: true, ...settings };
     const n = data.price.length;
     const P = Float64Array.from(data.price);
     const divf = new Float64Array(n);
     const cashf = new Float64Array(n);
+    const loanf = new Float64Array(n);
     const ath = new Float64Array(n);
     let hi = 0;
     for (let i = 0; i < n; i++) {
       divf[i] = settings.div ? 1 + data.dividend[i] / 12 / P[i] : 1;
       const annual = settings.apy === "hist" ? data.rate[i] / 100 : settings.apy;
       cashf[i] = Math.pow(1 + annual, 1 / 12);
+      loanf[i] = Math.pow(1 + annual + LOAN_SPREAD, 1 / 12);
       hi = Math.max(hi, P[i]);
       ath[i] = hi;
     }
-    return { P, divf, cashf, ath, n, settings, smaCache: {} };
+    return { P, divf, cashf, loanf, ath, n, settings, smaCache: {} };
   }
 
   function sma(ctx, len) {
@@ -84,6 +92,13 @@
       make: (ctx, v, seed) => { const r = rng(seed); const p = v / 100; return () => r() < p; },
       runs: 25,
     },
+    lever: {
+      name: "Leveraged, every month",
+      param: { label: "Leverage", min: 1, max: MAX_LEVERAGE, step: 0.05, def: MAX_LEVERAGE, fmt: (v) => (+v).toFixed(2) + "x" },
+      describe: (v) => `Each month, invest everything and borrow so stock is ${(+v).toFixed(2)}x your net worth ` +
+        `(loan at the risk-free rate + ${LOAN_SPREAD * 100}%).`,
+      make: (ctx, v) => () => +v,
+    },
     never: {
       name: "Never invest",
       describe: () => "Keep everything in savings.",
@@ -93,15 +108,22 @@
 
   /** Run one decision rule over [s, s+n). Returns final portfolio value. */
   function run(ctx, s, n, decide) {
-    const { P, divf, cashf } = ctx;
+    const { P, divf, cashf, loanf } = ctx;
     let cash = 0, sh = 0;
     for (let k = 0; k < n; k++) {
       const i = s + k;
-      if (k) { sh *= divf[i]; cash *= cashf[i - 1]; }
+      if (k) { sh *= divf[i]; cash *= cash >= 0 ? cashf[i - 1] : loanf[i - 1]; }
       cash += 1;
-      if (cash > 0 && decide(i, k, cash)) { sh += cash / P[i]; cash = 0; }
+      const d = decide(i, k, cash);
+      if (typeof d === "number") {
+        const eq = cash + sh * P[i];
+        if (eq <= 0) return 0;                                  // bankrupt
+        const target = Math.min(d, MAX_LEVERAGE) * eq;          // stock value wanted
+        cash -= target - sh * P[i];
+        sh = target / P[i];
+      } else if (cash > 0 && d) { sh += cash / P[i]; cash = 0; }
     }
-    return cash + sh * P[s + n - 1];
+    return Math.max(0, cash + sh * P[s + n - 1]);
   }
 
   /** Final value of a catalog strategy, averaging random ones over several seeds. */
@@ -181,5 +203,5 @@
     return { periods, n, m, dca, rand };
   }
 
-  root.Sim = { rng, prepare, run, runStrategy, randomFinals, percentile, quantile, grade, sweep, STRATEGIES };
+  root.Sim = { LOAN_SPREAD, MAX_LEVERAGE, rng, prepare, run, runStrategy, randomFinals, percentile, quantile, grade, sweep, STRATEGIES };
 })(typeof globalThis !== "undefined" ? globalThis : self);

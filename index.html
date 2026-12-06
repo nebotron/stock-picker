@@ -25,7 +25,7 @@
         <span class="sub" id="s-progress">—</span>
       </div>
       <div class="stat">
-        <span class="label">Savings (cash)</span>
+        <span class="label" id="s-cash-label">Cash</span>
         <span class="value" id="s-cash">$0.00</span>
         <span class="sub" id="s-apy">—</span>
       </div>
@@ -62,28 +62,24 @@
       </div>
     </section>
 
-    <section class="controls panel" aria-label="Actions">
-      <div class="btn-group">
-        <button class="btn primary" id="btn-buy-all" title="Invest all your savings (B)">Invest all cash <kbd>B</kbd></button>
-        <button class="btn" id="btn-buy-half" title="Invest half of your savings">Invest ½</button>
-        <button class="btn" id="btn-sell-half" title="Sell half of your shares into savings">Sell ½</button>
-        <button class="btn danger" id="btn-sell-all" title="Sell everything into savings (S)">Sell all <kbd>S</kbd></button>
+    <section class="controls panel" aria-label="Your decision">
+      <div class="trade-box">
+        <div class="decision-head"><b>Your move this month</b>
+          <span class="muted">Pick a number from −1 (sell all stock) to +1 (buy as much as allowed). The next month starts once you decide.</span></div>
+        <div class="btn-group">
+          <button class="btn danger" id="btn-q-sell" data-x="-1" title="Sell all your stock (S)">Sell all −1 <kbd>S</kbd></button>
+          <button class="btn" id="btn-q-sellh" data-x="-0.5" title="Sell half your stock">−½</button>
+          <button class="btn" id="btn-q-hold" data-x="0" title="Do nothing this month (H)">Hold 0 <kbd>H</kbd></button>
+          <button class="btn" id="btn-q-buyh" data-x="0.5" title="Use half your buying power">+½</button>
+          <button class="btn primary" id="btn-q-buy" data-x="1" title="Buy as much as allowed, borrowing up to 1.5x leverage (B)">Max buy +1 <kbd>B</kbd></button>
+          <span class="or">or</span>
+          <input type="range" id="trade-x" min="-1" max="1" step="0.05" value="0"
+            aria-label="Decision: −1 sells all stock, +1 buys as much as allowed (cash plus borrowing up to 1.5x)">
+          <button class="btn" id="btn-trade" title="Decide the amount on the slider (Enter)">Decide <span id="trade-x-val">0.00</span> <kbd>Enter</kbd></button>
+        </div>
+        <div class="trade-info"><span id="trade-preview">—</span> · <span id="s-rates">—</span></div>
       </div>
-      <div class="btn-group">
-        <label class="toggle"><input type="checkbox" id="opt-auto"> Auto-invest each $1 <kbd>A</kbd></label>
-      </div>
-      <div class="btn-group">
-        <button class="btn" id="btn-play" title="Pause / resume (Space)">Pause <kbd>Space</kbd></button>
-        <button class="btn" id="btn-step" title="Advance one month (N)">Next month <kbd>N</kbd></button>
-        <label class="select-label">Speed
-          <select id="opt-speed">
-            <option value="900">Slow</option>
-            <option value="450" selected>Normal</option>
-            <option value="200">Fast</option>
-            <option value="70">Very fast</option>
-          </select>
-        </label>
-      </div>
+      <button class="btn" id="btn-results" hidden>Show results</button>
     </section>
 
     <section class="panel chart-panel">
@@ -104,8 +100,9 @@
 
     <p class="footnote">
       Data: Robert Shiller's monthly S&amp;P Composite (1871–present, monthly average prices).
-      Savings earn the risk-free rate of the time: 3-month T-bills from 1934, short-term Treasury notes 1920–33, and the commercial-paper rate less its typical premium before that (FRED / NBER).
-      Each month $1 lands in your savings account. The “market” player invests every $1 the month it arrives.
+      Cash earns the risk-free rate of the time: 3-month T-bills from 1934, short-term Treasury notes 1920–33, and the commercial-paper rate less its typical premium before that (FRED / NBER).
+      Loans cost that rate + 2%; leverage is capped at 1.5x net worth. Dividends are reinvested.
+      Each month $1 lands in your cash account (paying down any loan). The “market” player invests every $1 the month it arrives.
       Trades happen at the month's price shown on the chart. No fees or taxes.
     </p>
   </main>
@@ -127,15 +124,7 @@
           <option value="40">40 years</option>
         </select>
       </label>
-      <label class="field">Savings interest
-        <select id="lab-apy">
-          <option value="hist" selected>Historical (T-bills)</option>
-          <option value="0">0%</option>
-          <option value="0.02">2%</option>
-          <option value="0.04">4%</option>
-        </select>
-      </label>
-      <label class="toggle"><input type="checkbox" id="lab-div" checked> Reinvest dividends</label>
+
       <p id="lab-desc" class="muted lab-desc"></p>
     </section>
 
@@ -172,7 +161,7 @@
           <span role="listitem"><i class="key key-band"></i>Middle 90% of random players</span>
         </div>
       </div>
-      <p class="muted small chart-hint">Each point is one game that starts that month. Click a point to play that period yourself.</p>
+      <p class="muted small chart-hint">Each point is one game that starts that month. Cash earns the historical risk-free rate; dividends are reinvested.</p>
       <div class="chart-wrap" id="lab-line-wrap">
         <canvas id="lab-line" aria-label="Strategy result relative to buying every month, for every historical start date"></canvas>
         <div class="tooltip" id="lab-line-tip" hidden></div>
@@ -221,11 +210,8 @@
         Your rival invests every dollar the moment it arrives. Can you finish ahead?</p>
 
       <fieldset>
-        <legend>Period</legend>
-        <label class="radio"><input type="radio" name="era" value="random" checked> Mystery period (random start, dates hidden)</label>
-        <label class="radio"><input type="radio" name="era" value="pick"> Pick a start year
-          <select id="opt-year"></select>
-        </label>
+        <legend>Game</legend>
+        <p class="muted small" style="margin:0">You start at a random month since 1876. Dates stay hidden until the end.</p>
         <label class="select-label">Length
           <select id="opt-years">
             <option value="10">10 years (120 months)</option>
@@ -238,23 +224,21 @@
 
       <fieldset>
         <legend>Rules</legend>
-        <label class="select-label">Savings account interest
-          <select id="opt-apy">
-            <option value="hist" selected>Historical risk-free rate (T-bills)</option>
-            <option value="0">0% (under the mattress)</option>
-            <option value="0.02">2% a year</option>
-            <option value="0.04">4% a year</option>
-          </select>
-        </label>
-        <label class="toggle"><input type="checkbox" id="opt-div" checked> Reinvest dividends (total return)</label>
-        <label class="toggle"><input type="checkbox" id="opt-stepmode"> Turn-based: wait for me each month</label>
+        <ul class="rules">
+          <li>The game is <b>turn based</b>: each month you make one decision, a number from <b>−1</b> to <b>+1</b>.
+            −1 sells all your stock, 0 holds, +1 buys as much as allowed. Then the next month arrives.</li>
+          <li>You can <b>borrow</b> to buy more than your cash, up to <b>1.5x leverage</b> (debt up to 50% of your net worth).
+            If a drop pushes you over 1.5x, stock is sold automatically (a margin call). Net worth at zero means bankruptcy.</li>
+          <li>Cash earns the historical <b>risk-free rate</b> (T-bills). Loans cost that rate <b>+2%</b>. Dividends are reinvested.</li>
+        </ul>
       </fieldset>
+
 
       <div class="modal-actions">
         <button class="btn primary big" id="btn-start" value="start">Start</button>
       </div>
       <p class="muted small">Or skip the clicking and <a href="#lab" class="link">test a rule-based strategy across all of history in the Strategy Lab →</a></p>
-      <p class="muted small">Keys: <kbd>B</kbd> invest all · <kbd>S</kbd> sell all · <kbd>A</kbd> auto-invest · <kbd>Space</kbd> pause · <kbd>N</kbd> next month</p>
+      <p class="muted small">Keys: <kbd>B</kbd> max buy (+1) · <kbd>H</kbd> hold (0) · <kbd>S</kbd> sell all (−1) · <kbd>Enter</kbd> decide the slider amount · <kbd>←</kbd>/<kbd>→</kbd> move the slider</p>
     </form>
   </dialog>
 
@@ -285,7 +269,6 @@
       <p id="r-note" class="muted small"></p>
       <div class="modal-actions">
         <button class="btn" value="review" id="btn-review">Look at the chart</button>
-        <button class="btn" value="replay" id="btn-replay">Replay this period</button>
         <button class="btn" value="lab" id="btn-lab">Test a rule in the Strategy Lab</button>
         <button class="btn primary big" value="new" id="btn-new">New game</button>
       </div>
