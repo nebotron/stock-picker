@@ -65,7 +65,6 @@ const loanRate = (i) => DATA.margin[i] / 100;
 const monthlyRate = (i) => Math.pow(1 + annualRate(i), 1 / 12);
 const monthlyLoanRate = (i) => Math.pow(1 + loanRate(i), 1 / 12);
 
-const fmtMonthly = (factor) => ((factor - 1) * 100).toFixed(3) + "%";
 
 const equity = () => g.cash + g.shares * price(g.idx);
 const leverage = () => { const e = equity(); return e > 0 ? (g.shares * price(g.idx)) / e : 0; };
@@ -220,8 +219,8 @@ function updateUI() {
   const k = g.idx - cfg.s;
   const p = price(g.idx);
 
-  setVal("s-rate-save", fmtMonthly(monthlyRate(g.idx)));
-  setVal("s-rate-debt", fmtMonthly(monthlyLoanRate(g.idx)));
+  setVal("s-rate-save", (annualRate(g.idx) * 100).toFixed(2) + "%");
+  setVal("s-rate-debt", (loanRate(g.idx) * 100).toFixed(2) + "%");
   setVal("s-cash", fmtMoney(g.cash), g.cash < -0.005 ? "down" : null);
   setVal("s-cash-sub", g.cash < -0.005 ? "debt" : "savings");
   setVal("s-equity", fmtMoney(g.shares * p));
