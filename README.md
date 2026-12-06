@@ -77,7 +77,10 @@ Each player also has an index at `stockPickerGame/players/<playerId>`: `client`,
 `sessions: { <sessionId>: startedAt }`.
 
 `FIREBASE_DB_SECRET=... python3 scripts/list_sessions.py` lists every session grouped by player
-(`--json out.json` also saves them all).
+(`--json out.json` also saves them all). `FIREBASE_DB_SECRET=... node scripts/sessions_table.js` prints
+a table of every session (start time, player and client, months played) with the player's value
+against investing every $1 and against always 150% leveraged on the same months, replayed with the
+current data (`--csv out.csv` also writes a CSV; `--file sessions.json` uses an export instead).
 
 `node scripts/replay_session.js session.json` rebuilds a session from its settings and decisions
 (`Sim.playGame` in `sim.js`) and checks it against the saved trace.
