@@ -59,6 +59,8 @@ const loanRate = (i) => annualRate(i) + Sim.LOAN_SPREAD;
 const monthlyRate = (i) => Math.pow(1 + annualRate(i), 1 / 12);
 const monthlyLoanRate = (i) => Math.pow(1 + loanRate(i), 1 / 12);
 
+const fmtMonthly = (factor) => ((factor - 1) * 100).toFixed(3) + "%";
+
 const equity = () => g.cash + g.shares * price(g.idx);
 const leverage = () => { const e = equity(); return e > 0 ? (g.shares * price(g.idx)) / e : 0; };
 /** Most stock you can buy right now: all cash plus borrowing up to MAX_LEVERAGE x net worth. */
@@ -206,14 +208,15 @@ function updateUI() {
   const p = price(g.idx);
 
   if (reveal) setVal("s-date", dateLabel(g.idx));
-  else setVal("s-date", `Year ${Math.floor(k / 12) + 1} · Mo ${(k % 12) + 1}`);
-  setVal("s-progress", `Month ${k + 1} of ${cfg.n}`);
+  else setVal("s-date", `Month ${k + 1}`);
+  setVal("s-progress", reveal ? `Month ${k + 1} of ${cfg.n}` : `of ${cfg.n} months`);
 
   const loan = g.cash < -0.005;
   $("s-cash-label").textContent = loan ? "Loan" : "Cash";
   setVal("s-cash", loan ? fmtMoney(-g.cash) : fmtMoney(Math.max(0, g.cash)), loan ? "down" : null);
-  setVal("s-apy", loan ? `costs ${(loanRate(g.idx) * 100).toFixed(2)}% / yr` : `earns ${(annualRate(g.idx) * 100).toFixed(2)}% / yr`);
-  setVal("s-rates", `Cash earns ${(annualRate(g.idx) * 100).toFixed(2)}% · loans cost ${(loanRate(g.idx) * 100).toFixed(2)}%`);
+  const cashM = fmtMonthly(monthlyRate(g.idx)), loanM = fmtMonthly(monthlyLoanRate(g.idx));
+  setVal("s-apy", loan ? `costs ${loanM} / month` : `earns ${cashM} / month`);
+  setVal("s-rates", `Cash earns ${cashM} a month · loans cost ${loanM} a month`);
   setVal("s-invested", fmtMoney(g.shares * p));
   setVal("s-shares", `${leverage().toFixed(2)}x leverage · can buy ${fmtMoney(g.over ? 0 : buyingPower())}`);
 
@@ -267,13 +270,13 @@ function showResults() {
   const d = h.you - h.mkt;
   const rel = h.you / h.mkt - 1;
   let headline;
-  if (g.bankrupt) headline = `Wiped out by a margin call in year ${Math.floor((g.idx - cfg.s) / 12) + 1}`;
+  if (g.bankrupt) headline = `Wiped out by a margin call in month ${g.idx - cfg.s + 1}`;
   else if (Math.abs(rel) < 0.005) headline = "Dead heat with the market";
   else if (d > 0) headline = `You beat the market by ${fmtMoney(d)} 🎉`;
   else headline = `The market beat you by ${fmtMoney(-d)}`;
   $("r-headline").textContent = headline;
   $("r-period").textContent =
-    `${dateLabel(cfg.s)} – ${dateLabel(cfg.s + cfg.n - 1)} · ${cfg.n / 12} years · ` +
+    `${dateLabel(cfg.s)} – ${dateLabel(cfg.s + cfg.n - 1)} · ${cfg.n} months · ` +
     `index went from ${fmtNum(price(cfg.s))} to ${fmtNum(price(cfg.s + cfg.n - 1))} (plus dividends)`;
 
   // Rate the game against random players on the same period and settings.
@@ -432,16 +435,16 @@ function drawPrice(now) {
     ctx.fillText(fmtNum(t), pad.l + pw + 8, y);
   }
 
-  // X labels: every N years on January
+  // X labels: calendar years once revealed, otherwise month numbers every 24 months
   ctx.textAlign = "center"; ctx.textBaseline = "top";
-  const yearStep = 2;
+  const yearStep = 2;   // calendar-year labels after the reveal
   for (let i = Math.ceil(xStart); i <= g.idx; i++) {
     const rel = i - cfg.s;
     let label = null;
     if (reveal) {
       if (monthOf(i) === 0 && yearOf(i) % yearStep === 0) label = String(yearOf(i));
-    } else if (rel % 12 === 0 && (rel / 12) % yearStep === 0) {
-      label = rel >= 0 ? `Yr ${rel / 12 + 1}` : `${rel / 12}y`;
+    } else if (rel % 24 === 0) {
+      label = rel >= 0 ? `Mo ${rel + 1}` : `−${-rel} mo`;
     }
     if (!label) continue;
     const x = X(i);
@@ -538,7 +541,7 @@ function drawPrice(now) {
       ctx.beginPath(); ctx.moveTo(x + 0.5, pad.t); ctx.lineTo(x + 0.5, pad.t + ph); ctx.stroke();
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fillStyle = priceC; ctx.fill();
       const rel = i - cfg.s;
-      const when = reveal ? dateLabel(i) : rel >= 0 ? `Year ${Math.floor(rel / 12) + 1}, month ${(rel % 12) + 1}` : `${-rel} months before start`;
+      const when = reveal ? dateLabel(i) : rel >= 0 ? `Month ${rel + 1}` : `${-rel} months before start`;
       const trades = g.trades.filter((t) => t.i === i);
       tip.innerHTML = "";
       const hd = document.createElement("div"); hd.className = "t-head"; hd.textContent = when;
@@ -582,14 +585,12 @@ function drawPortfolio(now) {
     ctx.beginPath(); ctx.moveTo(pad.l, y + 0.5); ctx.lineTo(pad.l + pw, y + 0.5); ctx.stroke();
     ctx.fillStyle = txt2; ctx.fillText(fmtMoney(t).replace(".00", ""), pad.l + pw + 8, y);
   }
-  // x labels per year (every few years)
+  // x labels: month numbers (calendar years once revealed)
   ctx.textAlign = "center"; ctx.textBaseline = "top";
-  const yrs = n / 12;
-  const maxLabels = Math.max(2, Math.floor(pw / 46));
-  const step = [1, 2, 5, 10, 20].find((st) => yrs / st <= maxLabels) || 20;
-  for (let y = 0; y < yrs; y += step) {
-    const j = y * 12;
-    const label = reveal ? String(yearOf(cfg.s + j)) : `Yr ${y + 1}`;
+  const maxLabels = Math.max(2, Math.floor(pw / 52));
+  const step = [12, 24, 60, 120, 240].find((st) => n / st <= maxLabels) || 240;
+  for (let j = 0; j < n; j += step) {
+    const label = reveal ? String(yearOf(cfg.s + j)) : `Mo ${j + 1}`;
     ctx.fillStyle = txt2; ctx.fillText(label, Math.max(X(j), pad.l + 14), pad.t + ph + 6);
   }
 
@@ -651,7 +652,7 @@ function drawPortfolio(now) {
       ctx.beginPath(); ctx.moveTo(x + 0.5, pad.t); ctx.lineTo(x + 0.5, pad.t + ph); ctx.stroke();
       tip.innerHTML = "";
       const hd = document.createElement("div"); hd.className = "t-head";
-      hd.textContent = reveal ? dateLabel(cfg.s + j) : `Year ${Math.floor(j / 12) + 1}, month ${(j % 12) + 1}`;
+      hd.textContent = reveal ? dateLabel(cfg.s + j) : `Month ${j + 1}`;
       tip.append(hd);
       for (const s of series.slice().reverse()) {
         const d = document.createElement("div");

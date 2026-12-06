@@ -101,7 +101,7 @@
     <p class="footnote">
       Data: Robert Shiller's monthly S&amp;P Composite (1871–present, monthly average prices).
       Cash earns the risk-free rate of the time: 3-month T-bills from 1934, short-term Treasury notes 1920–33, and the commercial-paper rate less its typical premium before that (FRED / NBER).
-      Loans cost that rate + 2%; leverage is capped at 1.5x net worth. Dividends are reinvested.
+      Loans cost that rate plus about 0.17% a month; leverage is capped at 1.5x net worth. Dividends are reinvested.
       Each month $1 lands in your cash account (paying down any loan). The “market” player invests every $1 the month it arrives.
       Trades happen at the month's price shown on the chart. No fees or taxes.
     </p>
@@ -118,10 +118,10 @@
       </label>
       <label class="field">Length
         <select id="lab-years">
-          <option value="10">10 years</option>
-          <option value="20" selected>20 years</option>
-          <option value="30">30 years</option>
-          <option value="40">40 years</option>
+          <option value="10">120 months</option>
+          <option value="20" selected>240 months</option>
+          <option value="30">360 months</option>
+          <option value="40">480 months</option>
         </select>
       </label>
 
@@ -214,10 +214,10 @@
         <p class="muted small" style="margin:0">You start at a random month since 1876. Dates stay hidden until the end.</p>
         <label class="select-label">Length
           <select id="opt-years">
-            <option value="10">10 years (120 months)</option>
-            <option value="20" selected>20 years (240 months)</option>
-            <option value="30">30 years (360 months)</option>
-            <option value="40">40 years (480 months)</option>
+            <option value="10">120 months</option>
+            <option value="20" selected>240 months</option>
+            <option value="30">360 months</option>
+            <option value="40">480 months</option>
           </select>
         </label>
       </fieldset>
@@ -229,7 +229,7 @@
             −1 sells all your stock, 0 holds, +1 buys as much as allowed. Then the next month arrives.</li>
           <li>You can <b>borrow</b> to buy more than your cash, up to <b>1.5x leverage</b> (debt up to 50% of your net worth).
             If a drop pushes you over 1.5x, stock is sold automatically (a margin call). Net worth at zero means bankruptcy.</li>
-          <li>Cash earns the historical <b>risk-free rate</b> (T-bills). Loans cost that rate <b>+2%</b>. Dividends are reinvested.</li>
+          <li>Cash earns the historical <b>risk-free rate</b> (T-bills). Loans cost that rate plus about <b>0.17% a month</b>. Rates are shown per month. Dividends are reinvested.</li>
         </ul>
       </fieldset>
 

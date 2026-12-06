@@ -9,6 +9,7 @@ dollar in the market the month it arrives. Can you time the market well enough t
 ## How to play
 
 The game is **turn based** and always starts at a random month, with dates hidden until the end.
+All times and rates are shown in months (games last 120–480 months).
 Each month $1 lands in your cash account and you make one decision, a number from **−1 to +1**:
 
 - **+1** buys as much stock as allowed: all your cash, plus borrowing up to **1.5x leverage**
@@ -16,7 +17,7 @@ Each month $1 lands in your cash account and you make one decision, a number fro
 - **−1** sells all your stock; −0.5 sells half. **0** holds.
 - Keys: `B` = +1, `H` = 0, `S` = −1, or set the slider (`←`/`→`) and press `Enter`.
 
-Cash earns the historical risk-free rate (T-bills). A loan costs that rate + 2% a year, and the
+Cash earns the historical risk-free rate (T-bills). A loan costs that rate plus about 0.17% a month, and the
 monthly $1 pays it down. If a market drop pushes you over 1.5x, stock is sold automatically (a margin
 call); if your net worth reaches zero you're bankrupt. Dividends are always reinvested.
 

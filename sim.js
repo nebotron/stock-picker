@@ -12,7 +12,7 @@
  * Final value = net worth = cash + shares * price at the last month (0 if bankrupt).
  */
 (function (root) {
-  const LOAN_SPREAD = 0.02;    // loans cost the risk-free rate + 2% a year
+  const LOAN_SPREAD = 0.02;    // loans cost the risk-free rate + 2% annualized (about 0.165% a month)
   const MAX_LEVERAGE = 1.5;    // stock may be at most 1.5x net worth (debt up to 50% of net worth)
 
   // Small fast seeded PRNG (mulberry32) so results are reproducible.
@@ -96,7 +96,7 @@
       name: "Leveraged, every month",
       param: { label: "Leverage", min: 1, max: MAX_LEVERAGE, step: 0.05, def: MAX_LEVERAGE, fmt: (v) => (+v).toFixed(2) + "x" },
       describe: (v) => `Each month, invest everything and borrow so stock is ${(+v).toFixed(2)}x your net worth ` +
-        `(loan at the risk-free rate + ${LOAN_SPREAD * 100}%).`,
+        `(loan at the risk-free rate plus about 0.17% a month).`,
       make: (ctx, v) => () => +v,
     },
     never: {

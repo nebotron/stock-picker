@@ -56,7 +56,7 @@ const Lab = (() => {
     $("lab-progress").hidden = false;
     $("lab-summary").classList.add("busy");
     $("lab-progress-fill").style.width = "0%";
-    $("lab-progress-text").textContent = `Simulating ${M} random players for every ${st.years}-year period since 1871…`;
+    $("lab-progress-text").textContent = `Simulating ${M} random players for every ${st.years * 12}-month period since 1871…`;
     worker.postMessage({ type: "sweep", id: pending.id, settings: { apy: st.apy, div: st.div }, years: st.years, m: M });
   }
 
@@ -161,7 +161,7 @@ const Lab = (() => {
     $("lab-grade-word").textContent = GRADE_WORDS[mine.grade];
     $("lab-grade-text").textContent =
       `On average this strategy beat ${Math.round(mine.avgPct)}% of random players across ${sw.periods.toLocaleString()} ` +
-      `${st.years}-year periods. Buying every month averaged the ${ordinal(mono.avgPct)} percentile (grade ${mono.grade}).`;
+      `${st.years * 12}-month periods. Buying every month averaged the ${ordinal(mono.avgPct)} percentile (grade ${mono.grade}).`;
     $("lab-s-pct").textContent = ordinal(mine.avgPct);
     $("lab-s-pct-sub").textContent = `Buy every month: ${ordinal(mono.avgPct)}`;
     $("lab-s-win").textContent = Math.round(mine.win * 100) + "%";
