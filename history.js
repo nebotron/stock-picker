@@ -6,17 +6,25 @@
  * other's games. Sessions carry a random anonymous player id, never personal data.
  *
  * A session holds the settings and every monthly decision, which with data/sp500.json (and
- * Sim.playGame) reconstructs the whole game; it also carries a per-month trace and the result
- * so it can be read without replaying. See scripts/replay_session.js.
+ * Sim.playGame) reconstructs the whole game; it also carries a per-month trace, a progress
+ * snapshot (updated on every save) and the final result so it can be read without replaying.
+ * See scripts/replay_session.js.
+ *
+ * A session is first saved when the player makes their first decision (not on page load).
+ * Sessions from the same browser share playerId (kept in localStorage) and are indexed under
+ * stockPickerGame/players/<playerId>: { client, sessions: { <sessionId>: startedAt } }.
  */
 const History = (() => {
   const FIREBASE_URL = "https://inaturalist-9001d-default-rtdb.firebaseio.com";
   const PATH = "stockPickerGame/sessions";
-  const SCHEMA_VERSION = 2;           // v2: consumer savings / margin rates (data/sp500.json save[], margin[])
+  const SCHEMA_VERSION = 3;           // v3: progress snapshot, client identity, saved from first decision
   const SAVE_EVERY = 12;               // months between progress saves
+
+  const PLAYERS = "stockPickerGame/players";
 
   let session = null;
   let lastSaved = 0;
+  let getProgress = null;            // app callback: snapshot of the game so far
 
   const r6 = (v) => Math.round(v * 1e6) / 1e6;
   const randomId = (len) => {
@@ -24,6 +32,34 @@ const History = (() => {
     crypto.getRandomValues(a);
     return Array.from(a, (b) => "0123456789abcdefghijklmnopqrstuvwxyz"[b % 36]).join("");
   };
+
+  /** Coarse, non-identifying description of this browser, to tell clients apart at a glance. */
+  function clientInfo() {
+    const ua = navigator.userAgent;
+    const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS"
+      : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "other";
+    const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome"
+      : /Safari\//.test(ua) ? "Safari" : "other";
+    let tz = "";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { /* ignore */ }
+    return {
+      label: `${browser} on ${os}`,
+      os, browser, language: navigator.language || "", timeZone: tz,
+      screen: `${screen.width}x${screen.height}`,
+      touch: navigator.maxTouchPoints > 0,
+      userAgent: ua.slice(0, 200),
+      url: location.origin + location.pathname,
+    };
+  }
+
+  /** How many games this browser has started (1 for the first). */
+  function nextSessionNumber() {
+    try {
+      const n = (+localStorage.getItem("stockPickerSessionCount") || 0) + 1;
+      localStorage.setItem("stockPickerSessionCount", String(n));
+      return n;
+    } catch { return null; }
+  }
 
   function playerId() {
     try {
@@ -33,20 +69,23 @@ const History = (() => {
     } catch { return "p_anon_" + randomId(8); }
   }
 
-  /** Called when a game starts. */
-  function start(cfg) {
+  /** Called when a game starts. progress() returns the current snapshot for each save. */
+  function start(cfg, progress) {
     const now = new Date();
+    getProgress = progress || null;
+    lastSaved = 0;
     session = {
       v: SCHEMA_VERSION,
       game: "beat-the-market",
       // Sortable id: start time, then randomness.
       id: now.toISOString().replace(/[-:.TZ]/g, "").slice(0, 14) + "_" + randomId(8),
       playerId: playerId(),
+      playerSessionNumber: null,                // nth game from this browser; set on first save
       startedAt: now.toISOString(),
       updatedAt: now.toISOString(),
       finishedAt: null,
       status: "playing",
-      client: { userAgent: navigator.userAgent.slice(0, 200), url: location.origin + location.pathname },
+      client: clientInfo(),
       settings: {
         startIndex: cfg.s,                       // index into data/sp500.json arrays
         startMonth: monthKey(cfg.s),             // calendar month of month 0 (hidden from the player)
@@ -66,9 +105,9 @@ const History = (() => {
       trades: [],                               // { m, x, amt } amt: + bought / - sold dollars
       marginCalls: [],                          // { m, amt } forced sales
       trace: { price: [], cash: [], stock: [], netWorth: [], market: [], savings: [] },
+      progress: null,                           // latest snapshot, updated on every save
       result: null,
     };
-    save();
   }
 
   /** Record one month's state (after that month's trade, if any). */
@@ -83,7 +122,11 @@ const History = (() => {
     if (!session) return;
     session.decisions[m] = x;
     session.trades.push({ m, x, amt: r6(amt) });
-    if (m - lastSaved >= SAVE_EVERY) { lastSaved = m; save(); }
+    if (session.playerSessionNumber == null) {    // first decision: the session starts being saved
+      session.playerSessionNumber = nextSessionNumber();
+      lastSaved = m;
+      save().then(() => indexPlayer());
+    } else if (m - lastSaved >= SAVE_EVERY) { lastSaved = m; save(); }
   }
 
   function marginCall(m, amt) {
@@ -94,14 +137,35 @@ const History = (() => {
     if (!session) return;
     session.status = result.bankrupt ? "bankrupt" : "finished";
     session.finishedAt = new Date().toISOString();
-    session.result = Object.fromEntries(Object.entries(result).map(([k, v]) => [k, typeof v === "number" ? r6(v) : v]));
+    session.result = r6obj(result);
+    session.progress = r6obj(result);
+    if (!started()) return;                     // no decisions made: nothing worth saving
     save();
+  }
+
+  const r6obj = (o) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? r6(v) : v]));
+
+  /** Whether the session has been saved at least once (i.e. the player made a decision). */
+  const started = () => session && session.playerSessionNumber != null;
+
+  /** Add this session to the player's index, with the latest client description. */
+  function indexPlayer() {
+    const base = `${FIREBASE_URL}/${PLAYERS}/${session.playerId}`;
+    const put = (path, body) => fetch(`${base}/${path}.json`, {
+      method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+    }).catch(() => false);
+    put(`sessions/${session.id}`, session.startedAt);
+    put("client", session.client);
+    put("lastSeen", new Date().toISOString());
   }
 
   /** PUT the whole session (idempotent). keepalive lets it complete while the page unloads. */
   function save() {
-    if (!session) return Promise.resolve(false);
+    if (!started()) return Promise.resolve(false);
     session.updatedAt = new Date().toISOString();
+    if (getProgress && session.status === "playing") {
+      try { session.progress = r6obj(getProgress()); } catch { /* keep the last snapshot */ }
+    }
     const body = JSON.stringify(session, (k, v) => (v === undefined ? null : v));
     return fetch(`${FIREBASE_URL}/${PATH}/${session.id}.json`, {
       method: "PUT", body, keepalive: body.length < 60000,
@@ -116,7 +180,7 @@ const History = (() => {
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden" && session && session.status === "playing") save();
+    if (document.visibilityState === "hidden" && started() && session.status === "playing") save();
   });
 
   return { start, recordMonth, decision, marginCall, finish, save, monthKey, current: () => session };

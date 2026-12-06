@@ -51,7 +51,7 @@ function newGame(config) {
     lev150Value: 0,
   };
   view.yMin = view.yMax = null;
-  History.start(cfg);
+  History.start(cfg, progressSnapshot);
   g.lev150Value = g.lev150.step(0);
   deposit();
   g.crowd.step(0);
@@ -114,6 +114,22 @@ function buy(amount, silent) {
   record();
   g.peakLev = Math.max(g.peakLev, leverage());
   updateUI();
+}
+
+/** Where the game stands now (saved with each progress save). */
+function progressSnapshot() {
+  const k = g.idx - cfg.s;
+  const h = g.hist[k];
+  const sorted = crowdSorted();
+  const pct = Sim.percentile(sorted, h.you);
+  return {
+    month: k, monthsPlayed: k + 1, calendarMonth: History.monthKey(g.idx),
+    netWorth: h.you, cash: g.cash, stock: g.shares * price(g.idx), contributed: h.contrib,
+    investAllCash: h.mkt, always150: h.lev, randomMedian: Sim.quantile(sorted, 0.5),
+    percentile: pct, investAllCashPercentile: Sim.percentile(sorted, h.mkt),
+    always150Percentile: Sim.percentile(sorted, h.lev), grade: Sim.grade(pct),
+    bankrupt: g.bankrupt, peakLeverage: g.peakLev, loanInterestPaid: g.interestPaid,
+  };
 }
 
 /** The player's one decision for this month: trade x in [-1, 1], then move to the next month. */
@@ -341,7 +357,7 @@ function showResults() {
   // Save the finished session, with a replay of the decisions as a consistency check.
   const replay = Sim.playGame(GAME_CTX, cfg.s, k + 1, g.decisions.map((dd) => dd.x));
   History.finish({
-    netWorth: h.you, investAllCash: h.mkt, savingsOnly: h.save, contributed: h.contrib,
+    netWorth: h.you, investAllCash: h.mkt, always150: h.lev, savingsOnly: h.save, contributed: h.contrib,
     randomMedian: randMed, percentile: youPct, investAllCashPercentile: mktPct, grade: gr,
     bankrupt: g.bankrupt, monthsPlayed: k + 1, endMonth: History.monthKey(g.idx),
     peakLeverage: g.peakLev, loanInterestPaid: g.interestPaid, marginCalls: margins,

@@ -57,15 +57,27 @@ the histogram), `history.js` (saving sessions), `app.js` (the game), `lab.js` (S
 
 Every game is saved to the iNaturalistReactNative project's Firebase Realtime Database under
 `stockPickerGame/sessions/<sessionId>` (REST API, no SDK; the database accepts unauthenticated
-writes and requires auth for reads). A session is saved when it starts, every 12 months, when the
-tab is hidden, and when it ends. Abandoned sessions keep `status: "playing"`. Each record holds:
+writes and requires auth for reads). A session is first saved when the player makes their first
+decision (just loading the page saves nothing), then every 12 months, when the tab is hidden, and when
+it ends. Abandoned sessions keep `status: "playing"`. Each record holds:
 
 - `settings`: start index and month, months of data available, random-player seed, income,
-  leverage cap, loan spread, data range
+  leverage cap, rates model, data range
 - `decisions`: the decision x in [−1, 1] for each month; `trades` and `marginCalls`
 - `trace`: per-month price, cash, stock, net worth, market and savings-only values
+- `progress`: a snapshot updated on every save (months played, net worth, invest-all-cash and
+  always-150% values, percentiles, grade), so unfinished games can be read too
 - `result`: months played, final values, percentile and grade, and `replayMatches`
-- `playerId`: a random anonymous id kept in the browser's localStorage
+- `playerId`: a random anonymous id kept in the browser's localStorage, so every session from the
+  same browser shares it; `playerSessionNumber` is the nth game from that browser
+- `client`: a coarse description: `label` (e.g. "Safari on iOS"), OS, browser, language, time zone,
+  screen size, touch, user agent and page URL
+
+Each player also has an index at `stockPickerGame/players/<playerId>`: `client`, `lastSeen` and
+`sessions: { <sessionId>: startedAt }`.
+
+`FIREBASE_DB_SECRET=... python3 scripts/list_sessions.py` lists every session grouped by player
+(`--json out.json` also saves them all).
 
 `node scripts/replay_session.js session.json` rebuilds a session from its settings and decisions
 (`Sim.playGame` in `sim.js`) and checks it against the saved trace.
