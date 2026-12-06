@@ -5,14 +5,13 @@
  *
  * Rules match the game: in month k of a run starting at index s (i = s + k),
  *   1. if k > 0: shares grow by that month's dividend (always reinvested); positive cash earns
- *      last month's risk-free rate, a loan (negative cash) costs that rate + LOAN_SPREAD
+ *      last month's consumer savings rate, a loan (negative cash) costs last month's margin rate
  *   2. $1 arrives in cash (paying down any loan)
  *   3. the strategy decides: invest all cash (true), hold (false), or rebalance stock to a
  *      target leverage L x net worth (a number, borrowing if needed, at most MAX_LEVERAGE)
  * Final value = net worth = cash + shares * price at the last month (0 if bankrupt).
  */
 (function (root) {
-  const LOAN_SPREAD = 0.02;    // loans cost the risk-free rate + 2% annualized (about 0.165% a month)
   const MAX_LEVERAGE = 1.5;    // stock may be at most 1.5x net worth (debt up to 50% of net worth)
 
   // Small fast seeded PRNG (mulberry32) so results are reproducible.
@@ -29,7 +28,7 @@
 
   /** Precompute per-month factors. Settings default to the game's: historical rate, dividends. */
   function prepare(data, settings = {}) {
-    settings = { apy: "hist", div: true, ...settings };
+    settings = { div: true, ...settings };
     const n = data.price.length;
     const P = Float64Array.from(data.price);
     const divf = new Float64Array(n);
@@ -37,9 +36,9 @@
     const loanf = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       divf[i] = settings.div ? 1 + data.dividend[i] / 12 / P[i] : 1;
-      const annual = settings.apy === "hist" ? data.rate[i] / 100 : settings.apy;
-      cashf[i] = Math.pow(1 + annual, 1 / 12);
-      loanf[i] = Math.pow(1 + annual + LOAN_SPREAD, 1 / 12);
+      // Consumer rates from data/sp500.json (annual %): high-yield savings and retail margin.
+      cashf[i] = Math.pow(1 + data.save[i] / 100, 1 / 12);
+      loanf[i] = Math.pow(1 + data.margin[i] / 100, 1 / 12);
     }
     const ath = new Float64Array(n);        // record high up to and including month i
     for (let i = 0, hi = 0; i < n; i++) { hi = Math.max(hi, P[i]); ath[i] = hi; }
@@ -156,11 +155,13 @@
   function runTarget(ctx, s, n, strat) {
     const st = newState();
     const P = ctx.P;
-    let lev = strat.start;
+    let lev = strat.start, growth = 1, prev = 0;
     for (let k = 0; k < n; k++) {
       const i = s + k;
       stepMonth(ctx, st, i, k, 0, true);           // growth, interest, margin check, $1 arrives
-      if (st.bankrupt) break;
+      if (st.bankrupt) { growth = 0; break; }
+      // Time-weighted return: this month's growth on last month's value, before the new $1.
+      if (k) growth *= (st.cash + st.sh * P[i] - 1) / prev;
       lev = Math.min(MAX_LEVERAGE, strat.target(ctx, i, k, lev));
       const e = st.cash + st.sh * P[i];
       if (e > 0) {                                  // rebalance stock to lev x portfolio value
@@ -168,8 +169,12 @@
         st.cash -= diff;
         st.sh = want / P[i];
       }
+      prev = st.cash + st.sh * P[i];
     }
-    return valueOf(ctx, st, s + n - 1);
+    return {
+      value: st.bankrupt ? 0 : valueOf(ctx, st, s + n - 1),
+      annualReturn: Math.pow(Math.max(0, growth), 12 / (n - 1)) - 1,   // time-weighted, annualized
+    };
   }
 
   /** A crowd of m random players advanced month by month alongside a live game. */
@@ -218,6 +223,6 @@
   }
 
 
-  root.Sim = { LOAN_SPREAD, MAX_LEVERAGE, rng, prepare, stepMonth, playGame, crowd, percentile, quantile, grade,
+  root.Sim = { MAX_LEVERAGE, rng, prepare, stepMonth, playGame, crowd, percentile, quantile, grade,
     STRATEGIES, runTarget };
 })(typeof globalThis !== "undefined" ? globalThis : self);

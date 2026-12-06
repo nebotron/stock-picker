@@ -12,7 +12,7 @@
 const History = (() => {
   const FIREBASE_URL = "https://inaturalist-9001d-default-rtdb.firebaseio.com";
   const PATH = "stockPickerGame/sessions";
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;           // v2: consumer savings / margin rates (data/sp500.json save[], margin[])
   const SAVE_EVERY = 12;               // months between progress saves
 
   let session = null;
@@ -54,8 +54,9 @@ const History = (() => {
         crowdSeed: cfg.crowdSeed,                // seed of the 1,000 random players (Sim.crowd)
         monthlyIncome: 1,
         maxLeverage: Sim.MAX_LEVERAGE,
-        loanSpreadAnnual: Sim.LOAN_SPREAD,
-        cashRate: "historical risk-free rate (data/sp500.json rate[], annual %)",
+        rates: "cash earns data/sp500.json save[] (high-yield savings), debt costs margin[] (retail margin); " +
+          "annual %, compounded monthly",
+        ratesModel: DATA.ratesModel,
         dividendsReinvested: true,
         decisionRule: "x in [-1,1] each month (none in the final month played): x>0 buys x*max(0, 1.5*netWorth - stock), " +
           "x<0 sells -x of stock; margin check before each monthly $1",

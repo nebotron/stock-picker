@@ -59,9 +59,9 @@ function newGame(config) {
 }
 
 const price = (i) => DATA.price[i];
-// Cash always earns the historical risk-free rate; loans cost that rate + Sim.LOAN_SPREAD.
-const annualRate = (i) => DATA.rate[i] / 100;
-const loanRate = (i) => annualRate(i) + Sim.LOAN_SPREAD;
+// Cash earns a typical high-yield savings rate; debt costs a typical retail margin rate (annual).
+const annualRate = (i) => DATA.save[i] / 100;
+const loanRate = (i) => DATA.margin[i] / 100;
 const monthlyRate = (i) => Math.pow(1 + annualRate(i), 1 / 12);
 const monthlyLoanRate = (i) => Math.pow(1 + loanRate(i), 1 / 12);
 
@@ -158,7 +158,7 @@ function advance() {
   }
   const r = monthlyRate(i - 1);       // cash earns last month's rate over the month
   if (g.cash >= 0) g.cash *= r;
-  else {                              // a loan accrues interest at the risk-free rate + spread
+  else {                              // a loan accrues interest at the margin rate
     const before = g.cash;
     g.cash *= monthlyLoanRate(i - 1);
     g.interestPaid += before - g.cash;

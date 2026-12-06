@@ -19,7 +19,7 @@ Enter) to do it and move on. The box starts each month at $1.
 - The allowed range is shown under the box, and amounts outside it are capped. Each choice is
   saved as a decision x in [−1, 1] (the share of buying power used, or of stock sold).
 
-Cash earns the historical risk-free rate (T-bills); debt costs that rate plus about 0.17% a month,
+Cash earns a typical high-yield savings rate and debt costs a typical retail margin rate (see Data),
 and the monthly $1 pays it down. If a market drop pushes you over 1.5x, stock is sold automatically
 (a margin call); if your portfolio value reaches zero you're bankrupt. Dividends are reinvested.
 The game has no fixed length: it runs until the data runs out (or you go bankrupt).
@@ -39,15 +39,16 @@ All times are in months.
 
 ## Strategy Lab
 
-The **Strategy Lab** tab is a table of mean outcomes for three strategies, run from every
-possible start month since 1871 for 120, 240, 360 and 480 months under the game's rules:
+The **Strategy Lab** tab shows one number for each of three strategies: the time-weighted annualized
+return over 30 years (360 months), averaged over every possible start month since 1871, under the game's rules:
 
 - **Invest each dollar as it comes in** (the baseline)
 - **Always stay 150% leveraged**: rebalance to 1.5x every month
 - **Lever up after drops, trim at records**: start at 100%; after a month down more than 5% go to
   150% leverage; at an all-time record cut leverage by 5 points (not below 0%); otherwise keep it
 
-Each cell shows the mean final portfolio value and the mean difference from the baseline.
+The time-weighted return chains each month's growth (value before the new $1 over last month's
+value), so it measures the strategy rather than the deposits. Bankruptcy counts as -100%.
 
 Code: `sim.js` (rules engine: random players and replays; also runs in Node), `ui.js` (helpers and
 the histogram), `history.js` (saving sessions), `app.js` (the game), `lab.js` (Strategy Lab).
@@ -75,14 +76,22 @@ tab is hidden, and when it ends. Abandoned sessions keep `status: "playing"`. Ea
 
 - **S&P 500 prices and dividends:** Robert Shiller's monthly S&P Composite (monthly average prices,
   annualized dividends), as mirrored by [datasets/s-and-p-500](https://github.com/datasets/s-and-p-500).
-- **Risk-free cash rate** (what your savings earn by default), from FRED:
+- **Risk-free rate**, from FRED:
   - 1934–present: 3-month Treasury bill rate (`TB3MS`)
   - 1920–1933: 3–6 month Treasury notes and certificates (NBER, `M1329AUSM193NNBR`)
   - 1871–1919: no T-bills existed, so the New York commercial paper rate (NBER, `M13002US35620M156NNBR`)
     minus its median premium over Treasury notes in 1920–33 (about 1.2 points)
+- **Savings rate** (what cash earns): a typical high-yield savings account, modeled as the
+  risk-free rate minus 0.5 points, but never below 0.5% a year (what online banks paid when
+  T-bills were near zero). For example about 4.7% in 2024, 0.5% in 2021, 14.5% in 1981.
+- **Margin rate** (what debt costs): a typical retail margin account, modeled as the bank prime
+  rate (`MPRIME`, 1949–present) plus 2 points. Before 1949 it uses the New York call-money rate
+  (NBER, `M13001USM156NNBR`) that broker loans were priced from; it matches prime closely over
+  1949–70. For example about 10.5% in 2024, 5.25% in 2021, 22% in 1981. Call money spiked in
+  19th-century panics (up to 61% a year for a month in 1873), and those spikes are kept.
 
-The script's docstring lists the download URLs. Run it as
-`python3 scripts/build_data.py sp500.csv TB3MS.csv TNOTE.csv CP.csv`.
+The spreads are constants at the top of the script. Its docstring lists the download URLs. Run it as
+`python3 scripts/build_data.py sp500.csv TB3MS.csv TNOTE.csv CP.csv PRIME.csv CALL.csv`.
 
 ## Running locally
 
