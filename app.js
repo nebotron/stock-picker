@@ -53,7 +53,7 @@ function newGame(config) {
   deposit();
   g.crowd.step(0);
   lastTick = performance.now();
-  $("trade-x").value = 0;
+  $("invest-amt").value = "1.00";
   $("price-title").textContent = "Mystery index (start = 100)";
   updateUI();
 }
@@ -166,6 +166,7 @@ function advance() {
   g.saveCash *= r;
   marginCheck();                      // the market moved: enforce the leverage cap first
   g.crowd.step(g.idx - cfg.s);
+  $("invest-amt").value = "1.00";
   if (g.bankrupt) { record(); lastTick = performance.now(); updateUI(); return; }
   deposit();
   lastTick = performance.now();
@@ -234,31 +235,41 @@ function updateUI() {
   setVal("s-month", reveal ? `Month ${k + 1} · ${dateLabel(g.idx)}`
     : `Month ${k + 1}` + (left < 24 ? ` · ${left} month${left === 1 ? "" : "s"} of data left` : ""));
 
-  const canBuy = !g.over && buyingPower() >= 0.005, canSell = !g.over && g.shares * p >= 0.005;
-  for (const b of document.querySelectorAll("[data-x]")) {
-    const x = +b.dataset.x;
-    b.disabled = g.over || g.bankrupt;
-    b.classList.toggle("noop", x > 0 ? !canBuy : x < 0 ? !canSell : false);
-  }
+  $("invest-amt").disabled = g.over || g.bankrupt;
   updateTradePreview();
   $("btn-end").disabled = g.over;
   $("btn-results").hidden = !g.over;
   drawCrowd();
 }
 
+/** The amount in the box, capped to what's allowed: -(all stock) to +(buying power). */
+function chosenAmount() {
+  const raw = parseFloat($("invest-amt").value);
+  const want = Number.isFinite(raw) ? raw : 0;
+  const stock = g.shares * price(g.idx), bp = buyingPower();
+  return { want, amt: clamp(want, -stock, bp), stock, bp };
+}
+
+/** Convert a dollar amount into the decision x in [-1, 1] that the rules engine and history use. */
+function amountToX(amt, stock, bp) {
+  if (amt > 0) return bp > 0 ? Math.min(1, amt / bp) : 0;
+  if (amt < 0) return stock > 0 ? Math.max(-1, amt / stock) : 0;
+  return 0;
+}
+
 function updateTradePreview() {
   if (!g) return;
-  const x = +$("trade-x").value;
-  $("trade-x-val").textContent = (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2);
-  const amt = tradeAmount(x);
+  const { want, amt, stock, bp } = chosenAmount();
   let text;
-  if (Math.abs(amt) < 0.005) text = x > 0 ? "Nothing to buy (at the leverage limit)" : x < 0 ? "No stock to sell" : "Hold";
+  if (Math.abs(amt) < 0.005) text = g.cash > 0 ? `Hold: your ${fmtMoney(g.cash)} cash stays in savings` : "Hold";
   else if (amt > 0) {
     const borrow = Math.max(0, amt - Math.max(0, g.cash));
-    text = `Buy ${fmtMoney(amt)}` + (borrow >= 0.005 ? ` (borrow ${fmtMoney(borrow)})` : "");
-  } else text = `Sell ${fmtMoney(-amt)}` + (g.cash < 0 ? " (repays loan first)" : "");
+    text = `Buy ${fmtMoney(amt)} of stock` + (borrow >= 0.005 ? `, borrowing ${fmtMoney(borrow)}` : " from cash");
+  } else text = `Sell ${fmtMoney(-amt)} of stock` + (g.cash < 0 ? " (repays debt first)" : "");
+  if (Math.abs(want - amt) >= 0.005) text += want > amt ? " (capped at the 1.5x maximum)" : " (capped: that's all your stock)";
   $("trade-preview").textContent = text;
-  $("btn-trade").disabled = g.over || g.bankrupt;
+  $("trade-range").textContent = `Allowed: ${fmtMoney(-stock)} (sell everything) to ${fmtMoney(bp)} (1.5x leverage). Negative amounts sell.`;
+  $("btn-next").disabled = g.over || g.bankrupt;
 }
 
 function flash(id) {
@@ -353,7 +364,7 @@ function drawCrowd() {
   const youPct = Sim.percentile(sorted, h.you);
   $("crowd-title").textContent = `You vs. ${CROWD_SIZE.toLocaleString()} random players, month ${k + 1}`;
   $("crowd-sub").textContent =
-    `Each month every random player picks a decision at random between −1 (sell all) and +1 (max leverage). ` +
+    `Each month every random player invests a random amount between selling everything and the 1.5x maximum. ` +
     `You're ahead of ${Math.round(youPct)}% of them; investing all cash is ahead of ${Math.round(Sim.percentile(sorted, h.mkt))}%.`;
   Charts.histogram($("crowd-hist"), $("crowd-tip"), {
     edges, counts,
@@ -588,11 +599,15 @@ function bindCanvasHover(canvas, keyName) {
 }
 
 function wire() {
-  for (const b of document.querySelectorAll("[data-x]")) {
-    b.onclick = () => { flash(b.id); decide(+b.dataset.x); };
-  }
-  $("trade-x").oninput = updateTradePreview;
-  $("btn-trade").onclick = () => { flash("btn-trade"); decide(+$("trade-x").value); };
+  const next = () => {
+    if (!g || g.over || g.bankrupt) return;
+    const { amt, stock, bp } = chosenAmount();
+    flash("btn-next");
+    decide(amountToX(amt, stock, bp));
+  };
+  $("invest-amt").oninput = updateTradePreview;
+  $("invest-amt").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); next(); } });
+  $("btn-next").onclick = next;
   $("btn-results").onclick = () => $("results").showModal();
 
 
@@ -610,22 +625,7 @@ function wire() {
   window.addEventListener("resize", drawCrowd);
   bindCanvasHover($("price-chart"), "price");
 
-  document.addEventListener("keydown", (e) => {
-    if (document.querySelector("dialog[open]") || location.hash === "#lab") return;
-    if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!g) return;
-    const k = e.key.toLowerCase();
-    if (e.target === $("trade-x") && (k === "arrowleft" || k === "arrowright")) return;  // native slider keys
-    if (k === "b") $("btn-q-buy").click();
-    else if (k === "s") $("btn-q-sell").click();
-    else if (k === "h" || k === "0") $("btn-q-hold").click();
-    else if (k === "enter") { e.preventDefault(); $("btn-trade").click(); }
-    else if (k === "arrowleft" || k === "arrowright") {
-      const sl = $("trade-x");
-      sl.value = clamp(+sl.value + (k === "arrowright" ? 0.05 : -0.05), -1, 1).toFixed(2);
-      updateTradePreview();
-    } else return;
-  });
+
 }
 
 async function init() {

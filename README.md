@@ -10,12 +10,14 @@ borrowing? Your score is how you rank against 1,000 random players.
 
 The page opens straight into a game at a random month of S&P 500 history (dates hidden, index
 scaled to start at 100). The rules are listed on the page. The game is **turn based**: each month
-$1 lands in your cash account and you make one decision, a number from **−1 to +1**:
+$1 lands in your cash account; type how much to invest this month and press **Next month** (or
+Enter) to do it and move on. The box starts each month at $1.
 
-- **+1** buys as much stock as allowed: all your cash, plus borrowing up to **1.5x leverage**
-  (stock worth 1.5 × your portfolio value, so debt is at most 50% of it). +0.5 uses half of that.
-- **−1** sells all your stock; −0.5 sells half. **0** holds.
-- Keys: `B` = +1, `H` = 0, `S` = −1, or set the slider (`←`/`→`) and press `Enter`.
+- A **positive amount** buys stock, from cash first and then by borrowing, up to **1.5x
+  leverage** (stock worth 1.5 × your portfolio value, so debt is at most 50% of it).
+- A **negative amount** sells stock, up to all of it. **0** holds.
+- The allowed range is shown under the box, and amounts outside it are capped. Each choice is
+  saved as a decision x in [−1, 1] (the share of buying power used, or of stock sold).
 
 Cash earns the historical risk-free rate (T-bills); debt costs that rate plus about 0.17% a month,
 and the monthly $1 pays it down. If a market drop pushes you over 1.5x, stock is sold automatically
@@ -28,8 +30,8 @@ The page shows:
   and total portfolio value
 - the market index over time, with your trades and margin calls
 - the portfolio value of the "invest all cash, never take debt" strategy
-- a histogram of **1,000 random players** on the same months, who each month pick a random
-  decision between −1 (sell all) and +1 (max leverage), with your value and the invest-all-cash
+- a histogram of **1,000 random players** on the same months, who each month invest a random
+  amount between selling everything and the 1.5x maximum, with your value and the invest-all-cash
   value marked. Your final percentile among them is your grade (A+ 95+, A 85+, B 70+, C 50+,
   D 30+, F below 30).
 

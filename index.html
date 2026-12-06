@@ -59,18 +59,15 @@
 
     <section class="controls panel" aria-label="Your decision">
       <div class="trade-box">
+        <label class="invest-label" for="invest-amt">Invest this month</label>
         <div class="btn-group">
-          <button class="btn danger" id="btn-q-sell" data-x="-1" title="Sell all your stock (S)">Sell all −1 <kbd>S</kbd></button>
-          <button class="btn" id="btn-q-sellh" data-x="-0.5" title="Sell half your stock">−½</button>
-          <button class="btn" id="btn-q-hold" data-x="0" title="Do nothing this month (H)">Hold 0 <kbd>H</kbd></button>
-          <button class="btn" id="btn-q-buyh" data-x="0.5" title="Use half your buying power">+½</button>
-          <button class="btn primary" id="btn-q-buy" data-x="1" title="Buy as much as allowed, borrowing up to 1.5x leverage (B)">Max leverage +1 <kbd>B</kbd></button>
-          <span class="or">or</span>
-          <input type="range" id="trade-x" min="-1" max="1" step="0.05" value="0"
-            aria-label="Decision: −1 sells all stock, +1 buys as much as allowed (cash plus borrowing up to 1.5x)">
-          <button class="btn" id="btn-trade" title="Decide the amount on the slider (Enter)">Decide <span id="trade-x-val">0.00</span> <kbd>Enter</kbd></button>
+          <span class="money-input"><span aria-hidden="true">$</span>
+            <input id="invest-amt" type="number" step="0.01" inputmode="decimal" value="1.00"
+              aria-describedby="trade-range trade-preview"></span>
+          <button class="btn primary" id="btn-next">Next month</button>
         </div>
         <div class="trade-info" id="trade-preview">—</div>
+        <div class="trade-info muted" id="trade-range">—</div>
       </div>
       <div class="btn-group">
         <button class="btn" id="btn-results" hidden>Show results</button>
@@ -100,19 +97,19 @@
       <ul class="rules">
         <li>You start at a random month in S&amp;P 500 history (1876 onward). Dates stay hidden until the game ends;
           the index is scaled so it starts at 100.</li>
-        <li>The game is <b>turn based</b>. Each month <b>$1</b> arrives in your cash account (paying down any debt), then you make one
-          decision from <b>−1</b> to <b>+1</b> and the next month begins.</li>
-        <li><b>+1</b> buys as much stock as allowed: all your cash plus borrowing up to <b>1.5x leverage</b> (stock worth
-          1.5 × your portfolio value, so debt up to 50% of it). <b>+0.5</b> uses half of that.
-          <b>−1</b> sells all your stock; <b>−0.5</b> sells half. <b>0</b> holds.</li>
+        <li>The game is <b>turn based</b>. Each month <b>$1</b> arrives in your cash account (paying down any debt). Enter how much
+          to invest this month and press <b>Next month</b> (or Enter) to do it and move on. It starts at $1, which invests the new dollar.</li>
+        <li>A <b>positive amount</b> buys stock: from cash first, then by borrowing, up to <b>1.5x leverage</b> (stock worth
+          1.5 × your portfolio value, so debt up to 50% of it). A <b>negative amount</b> sells stock, up to all of it. <b>0</b> holds.
+          The allowed range is shown under the box; amounts outside it are capped.</li>
         <li>Cash earns the historical <b>risk-free rate</b> (T-bills). Debt costs that rate plus about 0.17% a month. Both rates are shown per month above.
           Dividends are reinvested.</li>
         <li>If the market falls and you're over 1.5x, stock is sold automatically to bring you back to 1.5x (a margin call).
           If your portfolio value reaches zero, you're bankrupt and the game ends.</li>
         <li>Play as long as you like: press <b>End game</b> to stop, or play until the data runs out. Your score is your
-          percentile among 1,000 random players who make random decisions between −1 and +1 every month
+          percentile among 1,000 random players who each month invest a random amount between selling everything and the
+          1.5x maximum
           (A+ 95+, A 85+, B 70+, C 50+, D 30+, F below 30).</li>
-        <li>Keys: <kbd>B</kbd> +1 · <kbd>H</kbd> 0 · <kbd>S</kbd> −1 · <kbd>←</kbd>/<kbd>→</kbd> move the slider, <kbd>Enter</kbd> decide.</li>
       </ul>
       <p class="footnote">Data: Robert Shiller's monthly S&amp;P Composite (monthly average prices) and FRED / NBER short-term rates.
         Your game (settings, each month's decision and the results, under a random anonymous ID) is saved for research.</p>

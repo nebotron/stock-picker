@@ -187,3 +187,10 @@ select { background: var(--surface-2); color: var(--text-primary); border: 1px s
 .cell-sub.up { color: var(--good); }
 .cell-sub.down { color: var(--bad); }
 @media (max-width: 520px) { .tabs { margin-left: 0; } }
+
+.invest-label { font-weight: 600; font-size: .95rem; }
+.money-input { display: inline-flex; align-items: center; gap: 4px; background: var(--surface-2); border: 1px solid #3a3a3a; border-radius: 8px; padding: 0 10px; }
+.money-input:focus-within { border-color: #338ced; }
+.money-input span { color: var(--text-secondary); }
+.money-input input { width: 130px; background: transparent; border: 0; color: var(--text-primary); font: inherit; font-size: 1.05rem; padding: 8px 0; font-variant-numeric: tabular-nums; outline: none; }
+#trade-range { font-size: .78rem; }
