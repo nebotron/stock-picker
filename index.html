@@ -11,6 +11,10 @@
   <header class="topbar">
     <h1>Beat the Market</h1>
     <p class="tagline">$1 a month. Save it, invest it, or borrow to invest more. Can you beat investing all your cash?</p>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#" id="tab-play" class="tab active">Play</a>
+      <a href="#lab" id="tab-lab" class="tab">Strategy Lab</a>
+    </nav>
   </header>
 
   <main id="game" class="layout" aria-live="off">
@@ -118,6 +122,22 @@
 
 
 
+  <main id="lab" class="layout" hidden>
+    <section class="panel table-panel">
+      <h2>Strategy Lab: mean outcomes</h2>
+      <p class="muted small">Each strategy is run from every possible start month since 1871 under the game's rules:
+        $1 a month, cash at the historical risk-free rate, debt at that rate plus about 0.17% a month, margin calls
+        above 1.5x leverage, dividends reinvested. Cells show the mean final portfolio value and, below it, the mean
+        difference from investing each dollar as it comes in.</p>
+      <div class="table-scroll">
+        <table class="compare-table">
+          <thead id="lab-head"></thead>
+          <tbody id="lab-table"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
   <!-- Results dialog -->
   <dialog id="results" class="modal wide">
     <form method="dialog">
@@ -147,5 +167,6 @@
   <script src="sim.js"></script>
   <script src="history.js"></script>
   <script src="app.js"></script>
+  <script src="lab.js"></script>
 </body>
 </html>

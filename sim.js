@@ -41,7 +41,9 @@
       cashf[i] = Math.pow(1 + annual, 1 / 12);
       loanf[i] = Math.pow(1 + annual + LOAN_SPREAD, 1 / 12);
     }
-    return { P, divf, cashf, loanf, n };
+    const ath = new Float64Array(n);        // record high up to and including month i
+    for (let i = 0, hi = 0; i < n; i++) { hi = Math.max(hi, P[i]); ath[i] = hi; }
+    return { P, divf, cashf, loanf, ath, n };
   }
 
 
@@ -117,6 +119,59 @@
   const valueOf = (ctx, st, i) => st.cash + st.sh * ctx.P[i];
 
 
+  /**
+   * Strategy Lab strategies. Each holds a target leverage (stock / portfolio value) and, every
+   * month after the $1 arrives, rebalances to it (buying with cash or debt, or selling).
+   * target(ctx, i, k, current) returns this month's target given the previous one.
+   */
+  const STRATEGIES = [
+    {
+      id: "each-dollar",
+      name: "Invest each dollar as it comes in",
+      describe: "Put every $1 into the index the month it arrives. Never borrows or sells.",
+      start: 1, target: () => 1,
+    },
+    {
+      id: "always-150",
+      name: "Always stay 150% leveraged",
+      describe: "Every month, borrow or sell so stock is 1.5x your portfolio value.",
+      start: MAX_LEVERAGE, target: () => MAX_LEVERAGE,
+    },
+    {
+      id: "dip-150-record-minus-5",
+      name: "Lever up after drops, trim at records",
+      describe: "Start at 100%. When the index falls more than 5% in a month, go to 150% leverage. " +
+        "When it closes at an all-time record, cut leverage by 5 points (e.g. 150% to 145%, not below 0%). " +
+        "Otherwise keep leverage where it is.",
+      start: 1,
+      target: (ctx, i, k, cur) => {
+        if (i > 0 && ctx.P[i] / ctx.P[i - 1] - 1 < -0.05) return MAX_LEVERAGE;
+        if (ctx.P[i] >= ctx.ath[i]) return Math.max(0, cur - 0.05);
+        return cur;
+      },
+    },
+  ];
+
+  /** Run a target-leverage strategy over months [s, s+n). Returns final portfolio value. */
+  function runTarget(ctx, s, n, strat) {
+    const st = newState();
+    const P = ctx.P;
+    let lev = strat.start;
+    for (let k = 0; k < n; k++) {
+      const i = s + k;
+      stepMonth(ctx, st, i, k, 0, true);           // growth, interest, margin check, $1 arrives
+      if (st.bankrupt) break;
+      lev = Math.min(MAX_LEVERAGE, strat.target(ctx, i, k, lev));
+      const e = st.cash + st.sh * P[i];
+      if (e > 0) {                                  // rebalance stock to lev x portfolio value
+        const want = lev * e, diff = want - st.sh * P[i];
+        st.cash -= diff;
+        st.sh = want / P[i];
+      }
+    }
+    return valueOf(ctx, st, s + n - 1);
+  }
+
   /** A crowd of m random players advanced month by month alongside a live game. */
   function crowd(ctx, s, n, m, seed) {
     const r = rng(seed);
@@ -163,5 +218,6 @@
   }
 
 
-  root.Sim = { LOAN_SPREAD, MAX_LEVERAGE, rng, prepare, stepMonth, playGame, crowd, percentile, quantile, grade };
+  root.Sim = { LOAN_SPREAD, MAX_LEVERAGE, rng, prepare, stepMonth, playGame, crowd, percentile, quantile, grade,
+    STRATEGIES, runTarget };
 })(typeof globalThis !== "undefined" ? globalThis : self);

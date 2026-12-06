@@ -611,7 +611,7 @@ function wire() {
   bindCanvasHover($("price-chart"), "price");
 
   document.addEventListener("keydown", (e) => {
-    if (document.querySelector("dialog[open]")) return;
+    if (document.querySelector("dialog[open]") || location.hash === "#lab") return;
     if (e.target.tagName === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!g) return;
     const k = e.key.toLowerCase();
@@ -636,9 +636,23 @@ async function init() {
   GAME_CTX = Sim.prepare(DATA);
   wire();
   newGame(readSetup());
+  window.addEventListener("hashchange", route);
+  route();
   requestAnimationFrame(frame);
 }
 
+
+/* ---------- Tabs: Play (#) and Strategy Lab (#lab) ---------- */
+
+function route() {
+  const lab = location.hash === "#lab";
+  $("game").hidden = lab;
+  $("lab").hidden = !lab;
+  $("tab-play").classList.toggle("active", !lab);
+  $("tab-lab").classList.toggle("active", lab);
+  if (lab) Lab.show();
+  else { view.yMin = null; drawCrowd(); }
+}
 
 init().catch((err) => {
   document.body.insertAdjacentHTML("afterbegin",

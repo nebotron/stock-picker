@@ -35,8 +35,20 @@ The page shows:
 
 All times are in months.
 
+## Strategy Lab
+
+The **Strategy Lab** tab is a table of mean outcomes for three strategies, run from every
+possible start month since 1871 for 120, 240, 360 and 480 months under the game's rules:
+
+- **Invest each dollar as it comes in** (the baseline)
+- **Always stay 150% leveraged**: rebalance to 1.5x every month
+- **Lever up after drops, trim at records**: start at 100%; after a month down more than 5% go to
+  150% leverage; at an all-time record cut leverage by 5 points (not below 0%); otherwise keep it
+
+Each cell shows the mean final portfolio value and the mean difference from the baseline.
+
 Code: `sim.js` (rules engine: random players and replays; also runs in Node), `ui.js` (helpers and
-the histogram), `history.js` (saving sessions), `app.js` (the game).
+the histogram), `history.js` (saving sessions), `app.js` (the game), `lab.js` (Strategy Lab).
 
 ## Play history
 
