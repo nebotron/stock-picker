@@ -50,13 +50,14 @@ const History = (() => {
       settings: {
         startIndex: cfg.s,                       // index into data/sp500.json arrays
         startMonth: monthKey(cfg.s),             // calendar month of month 0 (hidden from the player)
-        months: cfg.n,
+        maxMonths: cfg.n,                        // months of data available; the player decides when to stop
+        crowdSeed: cfg.crowdSeed,                // seed of the 1,000 random players (Sim.crowd)
         monthlyIncome: 1,
         maxLeverage: Sim.MAX_LEVERAGE,
         loanSpreadAnnual: Sim.LOAN_SPREAD,
         cashRate: "historical risk-free rate (data/sp500.json rate[], annual %)",
         dividendsReinvested: true,
-        decisionRule: "x in [-1,1] each month except the last: x>0 buys x*max(0, 1.5*netWorth - stock), " +
+        decisionRule: "x in [-1,1] each month (none in the final month played): x>0 buys x*max(0, 1.5*netWorth - stock), " +
           "x<0 sells -x of stock; margin check before each monthly $1",
         data: { start: DATA.start, end: DATA.end, months: DATA.price.length },
       },
@@ -117,5 +118,5 @@ const History = (() => {
     if (document.visibilityState === "hidden" && session && session.status === "playing") save();
   });
 
-  return { start, recordMonth, decision, marginCall, finish, save, current: () => session };
+  return { start, recordMonth, decision, marginCall, finish, save, monthKey, current: () => session };
 })();

@@ -24,8 +24,10 @@ const st = session.settings;
 if (DATA.start !== st.data.start) throw new Error(`data starts ${DATA.start}, session used ${st.data.start}`);
 
 const ctx = Sim.prepare(DATA);
-const decisions = Array.from({ length: st.months }, (_, m) => (session.decisions || [])[m] ?? 0);
-const r = Sim.playGame(ctx, st.startIndex, st.months, decisions);
+// Months played: from the result, or (for an unfinished session) one past the last decision.
+const months = (session.result && session.result.monthsPlayed) || st.months || (session.decisions || []).length + 1;
+const decisions = Array.from({ length: months }, (_, m) => (session.decisions || [])[m] ?? 0);
+const r = Sim.playGame(ctx, st.startIndex, months, decisions);
 
 let maxDiff = 0;
 const saved = session.trace && session.trace.netWorth ? session.trace.netWorth : [];
@@ -38,7 +40,7 @@ if (process.argv.includes("--months")) {
       .map((v) => String(v).padEnd(10)).join(" "));
   }
 }
-console.log(`session ${session.id} (${session.status}), start ${st.startMonth}, ${st.months} months`);
+console.log(`session ${session.id} (${session.status}), start ${st.startMonth}, ${months} months`);
 console.log(`replayed net worth ${r.final.toFixed(4)}${r.bankrupt ? " (bankrupt)" : ""}, ` +
   `saved ${session.result ? session.result.netWorth : "n/a"}; max monthly difference vs. saved trace ${maxDiff.toExponential(2)}`);
 console.log(`margin calls ${r.marginCalls.length}, loan interest paid ${r.interestPaid.toFixed(4)}`);

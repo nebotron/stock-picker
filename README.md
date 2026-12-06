@@ -2,67 +2,54 @@
 
 A browser game built on real S&P 500 history (monthly, 1871–present).
 
-Every month you get **$1**. Leave it in a savings account to wait for a better moment,
-or invest it in the index. Your rival is the simplest investor there is: they put every
-dollar in the market the month it arrives. Can you time the market well enough to finish ahead?
+Every month you get **$1**. Keep it in cash, invest it in the index, or borrow to invest more.
+Can you beat the simplest strategy there is, investing all your cash every month and never
+borrowing? Your score is how you rank against 1,000 random players.
 
 ## How to play
 
-The game is **turn based** and always starts at a random month, with dates hidden until the end.
-All times and rates are shown in months (games last 120–480 months).
-Each month $1 lands in your cash account and you make one decision, a number from **−1 to +1**:
+The page opens straight into a game at a random month of S&P 500 history (dates hidden, index
+scaled to start at 100). The rules are listed on the page. The game is **turn based**: each month
+$1 lands in your cash account and you make one decision, a number from **−1 to +1**:
 
 - **+1** buys as much stock as allowed: all your cash, plus borrowing up to **1.5x leverage**
-  (stock worth 1.5 × your net worth, so debt is at most 50% of net worth). +0.5 uses half of that.
+  (stock worth 1.5 × your portfolio value, so debt is at most 50% of it). +0.5 uses half of that.
 - **−1** sells all your stock; −0.5 sells half. **0** holds.
 - Keys: `B` = +1, `H` = 0, `S` = −1, or set the slider (`←`/`→`) and press `Enter`.
 
-Cash earns the historical risk-free rate (T-bills). A loan costs that rate plus about 0.17% a month, and the
-monthly $1 pays it down. If a market drop pushes you over 1.5x, stock is sold automatically (a margin
-call); if your net worth reaches zero you're bankrupt. Dividends are always reinvested.
+Cash earns the historical risk-free rate (T-bills); debt costs that rate plus about 0.17% a month,
+and the monthly $1 pays it down. If a market drop pushes you over 1.5x, stock is sold automatically
+(a margin call); if your portfolio value reaches zero you're bankrupt. Dividends are reinvested.
+The game has no fixed length: play until you press **End game** or the data runs out.
 
-The scoreboard shows cash or loan, stock and leverage, your net worth, and the market player, who
-invests every $1 the month it arrives. The lower chart tracks you vs. the market vs. never investing.
+The page shows:
 
-## Your rating
+- current interest rates on savings and debt (per month), cash (negative when you owe), equities,
+  and total portfolio value
+- the market index over time, with your trades and margin calls
+- the portfolio value of the "invest all cash, never take debt" strategy
+- a histogram of **1,000 random players** on the same months, who each month pick a random
+  decision between −1 (sell all) and +1 (max leverage), with your value and the invest-all-cash
+  value marked. Your final percentile among them is your grade (A+ 95+, A 85+, B 70+, C 50+,
+  D 30+, F below 30).
 
-When a game ends, the page simulates 2,000 **random players** over the same period with the same
-rules. Each picks its own chance *p* (0–100%) and, every month, invests all its savings with
-probability *p*. A histogram shows where they finished relative to buying every month, with markers
-for you, the market and a buy-the-dip rule. Your percentile among them becomes a letter grade
-(A+ 95+, A 85+, B 70+, C 50+, D 30+, F below 30).
+All times are in months.
 
-## Strategy Lab
-
-The **Strategy Lab** tab tests a rule across every historical start date for a chosen game length:
-
-- Buy every month
-- Buy the dip: invest when the index is below X% of its record high
-- Below moving average: invest when the index is under its N-month average
-- Save up, then invest: invest once savings reach $K
-- Random: invest with a fixed chance each month
-- Leveraged, every month: invest everything and borrow up to a target leverage (1.0–1.5x)
-- Never invest
-
-For each start date it ranks the rule against 250 random players, computed in a Web Worker. It then
-shows a grade, how often the rule beats buying every month, a chart of its result by start date
-against the middle 90% of random players, a histogram of its percentile ranks, and a comparison
-table. Click any start date on the chart to play that period yourself.
-
-Code layout: `sim.js` (simulation engine shared by the game, the lab and `worker.js`), `ui.js`
-(helpers and canvas charts), `app.js` (game), `lab.js` (Strategy Lab).
+Code: `sim.js` (rules engine: random players and replays; also runs in Node), `ui.js` (helpers and
+the histogram), `history.js` (saving sessions), `app.js` (the game).
 
 ## Play history
 
 Every game is saved to the iNaturalistReactNative project's Firebase Realtime Database under
 `stockPickerGame/sessions/<sessionId>` (REST API, no SDK; the database accepts unauthenticated
 writes and requires auth for reads). A session is saved when it starts, every 12 months, when the
-tab is hidden, and when it ends. Each record holds:
+tab is hidden, and when it ends. Abandoned sessions keep `status: "playing"`. Each record holds:
 
-- `settings`: start index and month, length, income, leverage cap, loan spread, data range
+- `settings`: start index and month, months of data available, random-player seed, income,
+  leverage cap, loan spread, data range
 - `decisions`: the decision x in [−1, 1] for each month; `trades` and `marginCalls`
 - `trace`: per-month price, cash, stock, net worth, market and savings-only values
-- `result`: final values, percentile and grade, and `replayMatches`
+- `result`: months played, final values, percentile and grade, and `replayMatches`
 - `playerId`: a random anonymous id kept in the browser's localStorage
 
 `node scripts/replay_session.js session.json` rebuilds a session from its settings and decisions
