@@ -42,22 +42,29 @@ function monthIndex(key) {
 
 (async () => {
   const sessions = await load();
-  // Income grows with inflation in sessions saved from schema v4 on; older ones had a flat $1.
-  const ctxCpi = Sim.prepare(DATA), ctxFlat = Sim.prepare(DATA, { inflation: false });
+  // Replay each session under the rules it was played with: income grows with inflation from
+  // schema v4 on (older: a flat $1); from v5 a month's rate is annual / 12 (older: (1 + annual)^(1/12)).
+  const ctxs = new Map();
+  const ctxFor = (st) => {
+    const inflation = st.incomeGrowth === "cpi", rates = st.monthlyRate === "apr" ? "apr" : "apy";
+    const key = inflation + rates;
+    if (!ctxs.has(key)) ctxs.set(key, Sim.prepare(DATA, { inflation, rates }));
+    return ctxs.get(key);
+  };
   const each = Sim.STRATEGIES.find((t) => t.id === "each-dollar");
   const lev = Sim.STRATEGIES.find((t) => t.id === "always-150");
 
   const rows = [];
   for (const [id, s] of Object.entries(sessions)) {
     const st = s.settings || {};
-    const ctx = st.incomeGrowth === "cpi" ? ctxCpi : ctxFlat;
+    const ctx = ctxFor(st);
     const decisions = s.decisions || [];
     const months = (s.result && s.result.monthsPlayed) || decisions.length + 1;
     const start = st.startMonth ? monthIndex(st.startMonth) : st.startIndex;
     const row = {
       started: (s.startedAt || "").replace("T", " ").slice(0, 16), id, player: (s.playerId || "?").slice(0, 10), months,
     };
-    if (start == null || start < 0 || start + months > ctxCpi.n) {
+    if (start == null || start < 0 || start + months > ctx.n) {
       rows.push({ ...row, note: "outside current data" });
       continue;
     }

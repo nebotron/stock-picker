@@ -5,7 +5,8 @@
  *
  * Rules match the game: in month k of a run starting at index s (i = s + k),
  *   1. if k > 0: shares grow by that month's dividend (always reinvested); positive cash earns
- *      last month's consumer savings rate, a loan (negative cash) costs last month's margin rate
+ *      last month's consumer savings rate, a loan (negative cash) costs last month's margin rate.
+ *      The data's rates are nominal annual rates (APR, %), so a month's rate is annual / 12.
  *   2. the monthly income arrives in cash (paying down any loan): $1 in the first month, then
  *      growing with inflation, $1 x cpi[i] / cpi[s]
  *   3. the strategy decides: invest all cash (true), hold (false), or rebalance stock to a
@@ -30,9 +31,15 @@
   /**
    * Precompute per-month factors. Settings default to the game's: historical rates, dividends,
    * income growing with inflation (inflation: false gives a flat $1, as games saved before it).
+   * rates: "apr" (default) treats the annual rates as nominal, compounded monthly: a month's
+   * factor is 1 + annual / 12. "apy" is the old conversion, (1 + annual)^(1/12), used to replay
+   * games saved before the fix.
    */
   function prepare(data, settings = {}) {
-    settings = { div: true, inflation: true, ...settings };
+    settings = { div: true, inflation: true, rates: "apr", ...settings };
+    const monthly = settings.rates === "apy"
+      ? (pct) => Math.pow(1 + pct / 100, 1 / 12)
+      : (pct) => 1 + pct / 100 / 12;
     const n = data.price.length;
     const P = Float64Array.from(data.price);
     const divf = new Float64Array(n);
@@ -40,15 +47,15 @@
     const loanf = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       divf[i] = settings.div ? 1 + data.dividend[i] / 12 / P[i] : 1;
-      // Consumer rates from data/sp500.json (annual %): high-yield savings and retail margin.
-      cashf[i] = Math.pow(1 + data.save[i] / 100, 1 / 12);
-      loanf[i] = Math.pow(1 + data.margin[i] / 100, 1 / 12);
+      // Consumer rates from data/sp500.json (nominal annual %): high-yield savings and retail margin.
+      cashf[i] = monthly(data.save[i]);
+      loanf[i] = monthly(data.margin[i]);
     }
     // Consumer price index: the monthly income is $1 x cpi[i] / cpi[start].
     const cpi = settings.inflation ? Float64Array.from(data.cpi) : new Float64Array(n).fill(1);
     const ath = new Float64Array(n);        // record high up to and including month i
     for (let i = 0, hi = 0; i < n; i++) { hi = Math.max(hi, P[i]); ath[i] = hi; }
-    return { P, divf, cashf, loanf, ath, cpi, n, inflation: settings.inflation };
+    return { P, divf, cashf, loanf, ath, cpi, n, inflation: settings.inflation, rates: settings.rates };
   }
 
 

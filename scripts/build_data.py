@@ -16,7 +16,7 @@ Inputs (download to any folder, then pass the paths):
   CALL.csv   Call money rate, mixed collateral, 1857-1970 (NBER macrohistory, FRED)
              https://fred.stlouisfed.org/graph/fredgraph.csv?id=M13001USM156NNBR
 
-Rates (annual %, one value per month):
+Rates (nominal annual %, one value per month; the game charges/credits annual / 12 each month):
   rate    risk-free: T-bills from 1934, short Treasury notes for 1920-1933, and before 1920 (no
           T-bills existed) the commercial paper rate minus its median spread over Treasury notes
           in 1920-1933.

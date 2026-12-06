@@ -48,8 +48,10 @@ def _step(i, k, lev, cash, stock):
 # It gets these named inputs:
 #   prices        the index level for the last ${HISTORY} months, oldest first: prices[-1] is
 #                 this month, prices[-13] a year ago (fewer than ${HISTORY} before 1910)
-#   borrow_rate   what debt costs now, per year, as a fraction (0.07 = 7%)
-#   savings_rate  what cash earns now, per year, as a fraction
+#   borrow_rate   what debt costs now, per year, as a fraction (0.07 = 7%);
+#                 each month you pay borrow_rate / 12 on what you owe
+#   savings_rate  what cash earns now, per year, as a fraction; each month
+#                 your cash earns savings_rate / 12
 #   cash          your cash after this month's income arrives (negative when you owe)
 #   equities      the value of your stock
 #

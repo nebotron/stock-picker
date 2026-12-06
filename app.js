@@ -63,10 +63,11 @@ function newGame(config) {
 
 const price = (i) => DATA.price[i];
 // Cash earns a typical high-yield savings rate; debt costs a typical retail margin rate (annual).
+// Both are nominal annual rates; the month's growth factors come from Sim.prepare (1 + annual / 12).
 const annualRate = (i) => DATA.save[i] / 100;
 const loanRate = (i) => DATA.margin[i] / 100;
-const monthlyRate = (i) => Math.pow(1 + annualRate(i), 1 / 12);
-const monthlyLoanRate = (i) => Math.pow(1 + loanRate(i), 1 / 12);
+const monthlyRate = (i) => GAME_CTX.cashf[i];
+const monthlyLoanRate = (i) => GAME_CTX.loanf[i];
 
 
 const equity = () => g.cash + g.shares * price(g.idx);

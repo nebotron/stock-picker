@@ -21,13 +21,14 @@ Enter) to do it and move on. The box starts each month at $1.
   saved as a decision x in [−1, 1] (the share of buying power used, or of stock sold).
 
 Cash earns a typical high-yield savings rate and debt costs a typical retail margin rate (see Data),
-and the monthly income pays it down. If a market drop pushes you over 1.5x, stock is sold automatically
+and the monthly income pays it down. All rates are nominal annual rates (APR): each month's interest
+is the annual rate / 12, at the rate in effect over that month. If a market drop pushes you over 1.5x, stock is sold automatically
 (a margin call); if your portfolio value reaches zero you're bankrupt. Dividends are reinvested.
 The game has no fixed length: it runs until the data runs out (or you go bankrupt).
 
 The page shows:
 
-- current interest rates on savings and debt (per month), cash (negative when you owe), equities,
+- current interest rates on savings and debt (per year), cash (negative when you owe), equities,
   and total portfolio value
 - the market index over time, with your trades and margin calls
 - the portfolio value of the "invest all cash, never take debt" strategy
@@ -55,7 +56,8 @@ invested, 1.5 = the maximum; `None` keeps last month's target):
 
 - `prices`: the index level for the last 120 months, oldest first (`prices[-1]` is this month; fewer
   than 120 before 1910)
-- `borrow_rate`, `savings_rate`: the current margin and savings rates, per year, as fractions
+- `borrow_rate`, `savings_rate`: the current margin and savings rates, per year, as fractions (a
+  month's interest is the rate / 12)
 - `cash`: cash after this month's income (negative when you owe); `equities`: the value of the stock
 
 Optional globals `NAME` and `START` set the table label and the first month's leverage. The editor has
@@ -84,7 +86,9 @@ decision (just loading the page saves nothing), then every 12 months, when the t
 it ends. Abandoned sessions keep `status: "playing"`. Each record holds:
 
 - `settings`: start index and month, months of data available, random-player seed, income
-  (`incomeGrowth: "cpi"` from schema v4; older sessions had a flat $1 and replay that way),
+  (`incomeGrowth: "cpi"` from schema v4; older sessions had a flat $1 and replay that way), rate
+  conversion (`monthlyRate: "apr"`, annual / 12, from v5; older sessions used (1 + annual)^(1/12)
+  and replay that way),
   leverage cap, rates model, data range
 - `decisions`: the decision x in [−1, 1] for each month; `trades` and `marginCalls`
 - `trace`: per-month price, cash, stock, net worth, market and savings-only values

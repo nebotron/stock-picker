@@ -104,7 +104,7 @@
           The allowed range is shown under the box; amounts outside it are capped.</li>
         <li>Cash earns what a typical <b>high-yield savings account</b> paid at the time (the T-bill rate minus 0.5 points, at least 0.5% a year).
           Debt costs a low-cost <b>margin account</b> rate: the historical broker call rate (what brokers paid to fund margin loans) plus 0.5 points.
-          Both are shown as annual rates above (interest is credited monthly).
+          Both are shown above as annual rates; each month you earn or pay one twelfth of the annual rate.
           Dividends are reinvested.</li>
         <li>If the market falls and you're over 1.5x, stock is sold automatically to bring you back to 1.5x (a margin call).
           If your portfolio value reaches zero, you're bankrupt and the game ends.</li>
@@ -137,8 +137,8 @@
         <table class="small">
           <tr><td><code>prices</code></td><td>the index level for the last 120 months, oldest first: <code>prices[-1]</code> is this month,
             <code>prices[-13]</code> a year ago (fewer than 120 before 1910)</td></tr>
-          <tr><td><code>borrow_rate</code></td><td>what debt costs now, per year, as a fraction (0.07 = 7%)</td></tr>
-          <tr><td><code>savings_rate</code></td><td>what cash earns now, per year, as a fraction</td></tr>
+          <tr><td><code>borrow_rate</code></td><td>what debt costs now, per year, as a fraction (0.07 = 7%; you pay one twelfth of it each month)</td></tr>
+          <tr><td><code>savings_rate</code></td><td>what cash earns now, per year, as a fraction (one twelfth of it each month)</td></tr>
           <tr><td><code>cash</code></td><td>your cash after this month's income arrives (negative when you owe)</td></tr>
           <tr><td><code>equities</code></td><td>the value of your stock</td></tr>
           <tr><td><code>NAME</code>, <code>START</code></td><td>optional globals: the name shown in the table, and the leverage before the first month (default 1)</td></tr>

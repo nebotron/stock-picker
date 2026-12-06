@@ -21,7 +21,7 @@
 const History = (() => {
   const FIREBASE_URL = "https://inaturalist-9001d-default-rtdb.firebaseio.com";
   const PATH = "stockPickerGame/sessions";
-  const SCHEMA_VERSION = 4;           // v4: income grows with inflation; v3: progress snapshot, client identity
+  const SCHEMA_VERSION = 5;           // v5: monthly rate = annual / 12; v4: income grows with inflation; v3: progress snapshot, client identity
   const SAVE_EVERY = 12;               // months between progress saves
 
   const PLAYERS = "stockPickerGame/players";
@@ -100,7 +100,8 @@ const History = (() => {
         incomeGrowth: "cpi",                     // absent in sessions saved before v4: a flat $1
         maxLeverage: Sim.MAX_LEVERAGE,
         rates: "cash earns data/sp500.json save[] (high-yield savings), debt costs margin[] (retail margin); " +
-          "annual %, compounded monthly",
+          "nominal annual %, a month's rate is annual / 12",
+        monthlyRate: "apr",                      // annual / 12; absent before v5: (1 + annual)^(1/12)
         ratesModel: DATA.ratesModel,
         dividendsReinvested: true,
         decisionRule: "x in [-1,1] each month (none in the final month played): x>0 buys x*max(0, 1.5*netWorth - stock), " +
