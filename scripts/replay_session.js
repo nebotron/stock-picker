@@ -23,7 +23,8 @@ const session = JSON.parse(fs.readFileSync(file, "utf8"));
 const st = session.settings;
 if (DATA.start !== st.data.start) throw new Error(`data starts ${DATA.start}, session used ${st.data.start}`);
 
-const ctx = Sim.prepare(DATA);
+// Income grows with inflation in sessions saved from schema v4 on; older ones had a flat $1.
+const ctx = Sim.prepare(DATA, { inflation: st.incomeGrowth === "cpi" });
 // Months played: from the result, or (for an unfinished session) one past the last decision.
 const months = (session.result && session.result.monthsPlayed) || st.months || (session.decisions || []).length + 1;
 const decisions = Array.from({ length: months }, (_, m) => (session.decisions || [])[m] ?? 0);

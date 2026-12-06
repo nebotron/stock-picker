@@ -2,7 +2,8 @@
 
 A browser game built on real S&P 500 history (monthly, 1900–present).
 
-Every month you get **$1**. Keep it in cash, invest it in the index, or borrow to invest more.
+Every month you get an income: **$1** in the first month, growing with inflation after that
+(consumer prices from Shiller's CPI series, so the income is constant in real terms). Keep it in cash, invest it in the index, or borrow to invest more.
 Can you beat the simplest strategy there is, investing all your cash every month and never
 borrowing? Your score is how you rank against 1,000 random players.
 
@@ -10,7 +11,7 @@ borrowing? Your score is how you rank against 1,000 random players.
 
 The page opens straight into a game at a random month of S&P 500 history (dates hidden, index
 scaled to start at 100). The rules are listed on the page. The game is **turn based**: each month
-$1 lands in your cash account; type how much to invest this month and press **Next month** (or
+your income lands in your cash account (shown under Cash); type how much to invest this month and press **Next month** (or
 Enter) to do it and move on. The box starts each month at $1.
 
 - A **positive amount** buys stock, from cash first and then by borrowing, up to **1.5x
@@ -20,7 +21,7 @@ Enter) to do it and move on. The box starts each month at $1.
   saved as a decision x in [−1, 1] (the share of buying power used, or of stock sold).
 
 Cash earns a typical high-yield savings rate and debt costs a typical retail margin rate (see Data),
-and the monthly $1 pays it down. If a market drop pushes you over 1.5x, stock is sold automatically
+and the monthly income pays it down. If a market drop pushes you over 1.5x, stock is sold automatically
 (a margin call); if your portfolio value reaches zero you're bankrupt. Dividends are reinvested.
 The game has no fixed length: it runs until the data runs out (or you go bankrupt).
 
@@ -48,26 +49,26 @@ return over 30 years (360 months), averaged over every possible start month sinc
   150% leverage; at an all-time record cut leverage by 5 points (not below 0%); otherwise keep it
 
 Below the built-ins, **write your own strategy in Python**. Define
-`target(prices, borrow_rate, savings_rate, cash, equities)`; it runs every month after the $1 arrives,
+`target(prices, borrow_rate, savings_rate, cash, equities)`; it runs every month after the income arrives,
 is called with these named inputs, and returns the leverage to rebalance to (0 = all cash, 1 = fully
 invested, 1.5 = the maximum; `None` keeps last month's target):
 
 - `prices`: the index level for the last 120 months, oldest first (`prices[-1]` is this month; fewer
   than 120 before 1910)
 - `borrow_rate`, `savings_rate`: the current margin and savings rates, per year, as fractions
-- `cash`: cash after this month's $1 (negative when you owe); `equities`: the value of the stock
+- `cash`: cash after this month's income (negative when you owe); `equities`: the value of the stock
 
 Optional globals `NAME` and `START` set the table label and the first month's leverage. The editor has
 examples (the invest-each-dollar and always-150% built-ins rewritten in Python reproduce their numbers
 exactly), keeps your code in localStorage, and shows `print()` output and Python errors with the month
 they happened in. Your strategy is added to the table, with the share of start months where it beats
-investing each dollar and its worst start.
+investing all income and its worst start.
 
 Python runs in the browser with [Pyodide](https://pyodide.org) (loaded from the jsDelivr CDN when the
 tab opens) in a module Web Worker (`lab-worker.js`), calling the same rules engine (`Sim.runTarget`)
 as the built-ins; about 420,000 monthly calls take one to a few seconds.
 
-The time-weighted return chains each month's growth (value before the new $1 over last month's
+The time-weighted return chains each month's growth (value before the new income over last month's
 value), so it measures the strategy rather than the deposits. Bankruptcy counts as -100%.
 
 Code: `sim.js` (rules engine: random players and replays; also runs in Node), `ui.js` (helpers and
@@ -82,7 +83,8 @@ writes and requires auth for reads). A session is first saved when the player ma
 decision (just loading the page saves nothing), then every 12 months, when the tab is hidden, and when
 it ends. Abandoned sessions keep `status: "playing"`. Each record holds:
 
-- `settings`: start index and month, months of data available, random-player seed, income,
+- `settings`: start index and month, months of data available, random-player seed, income
+  (`incomeGrowth: "cpi"` from schema v4; older sessions had a flat $1 and replay that way),
   leverage cap, rates model, data range
 - `decisions`: the decision x in [−1, 1] for each month; `trades` and `marginCalls`
 - `trace`: per-month price, cash, stock, net worth, market and savings-only values
@@ -97,7 +99,7 @@ it ends. Abandoned sessions keep `status: "playing"`. Each record holds:
 Every Strategy Lab program that runs without errors is saved to
 `stockPickerGame/strategies/<runId>`: `code`, `name`, `start` (START), `settings` (months per run,
 number of starts, leverage cap, data range, Pyodide version), `result` (mean, worst and best
-annualized return, share of starts beating investing each $1, bankruptcies, run time), `playerId`,
+annualized return, share of starts beating investing all income, bankruptcies, run time), `playerId`,
 `client` and `createdAt`. Failed or stopped runs aren't saved.
 
 Each player also has an index at `stockPickerGame/players/<playerId>`: `client`, `lastSeen` and
@@ -123,6 +125,8 @@ current data (`--csv out.csv` also writes a CSV; `--file sessions.json` uses an 
   - 1920–1933: 3–6 month Treasury notes and certificates (NBER, `M1329AUSM193NNBR`)
   - 1900–1919: no T-bills existed, so the New York commercial paper rate (NBER, `M13002US35620M156NNBR`)
     minus its median premium over Treasury notes in 1920–33 (about 1.2 points)
+- **Inflation** (what grows the monthly income): the consumer price index from the same Shiller
+  file (CPI-U). Month k's income is `cpi[start + k] / cpi[start]` dollars.
 - **Savings rate** (what cash earns): a typical high-yield savings account, modeled as the
   risk-free rate minus 0.5 points, but never below 0.5% a year (what online banks paid when
   T-bills were near zero). For example about 4.7% in 2024, 0.5% in 2021, 14.5% in 1981.

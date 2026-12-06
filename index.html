@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Beat the Market — S&amp;P 500 timing game</title>
-  <meta name="description" content="Get $1 a month. Invest it or save it. Can you beat a simple monthly investor using real S&P 500 history?">
+  <meta name="description" content="Get $1 a month, growing with inflation. Invest it or save it. Can you beat a simple monthly investor using real S&P 500 history?">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
     <h1>Beat the Market</h1>
-    <p class="tagline">$1 a month. Save it, invest it, or borrow to invest more. Can you beat investing all your cash?</p>
+    <p class="tagline">$1 a month, growing with inflation. Save it, invest it, or borrow to invest more. Can you beat investing all your cash?</p>
     <nav class="tabs" aria-label="Sections">
       <a href="#" id="tab-play" class="tab active">Play</a>
       <a href="#lab" id="tab-lab" class="tab">Strategy Lab</a>
@@ -96,8 +96,9 @@
       <ul class="rules">
         <li>You start at a random month in S&amp;P 500 history (1905 onward). Dates stay hidden until the game ends;
           the index is scaled so it starts at 100.</li>
-        <li>The game is <b>turn based</b>. Each month <b>$1</b> arrives in your cash account (paying down any debt). Enter how much
-          to invest this month and press <b>Next month</b> (or Enter) to do it and move on. It starts at $1, which invests the new dollar, and keeps last month's amount after that.</li>
+        <li>The game is <b>turn based</b>. Each month your <b>income</b> arrives in your cash account (paying down any debt): <b>$1</b> in the first month,
+          then growing with inflation (consumer prices), so if prices double it becomes $2. It's shown under Cash. Enter how much
+          to invest this month and press <b>Next month</b> (or Enter) to do it and move on. It starts at $1, which invests the first month's income, and keeps last month's amount after that.</li>
         <li>A <b>positive amount</b> buys stock: from cash first, then by borrowing, up to <b>1.5x leverage</b> (stock worth
           1.5 × your portfolio value, so debt up to 50% of it). A <b>negative amount</b> sells stock, up to all of it. <b>0</b> holds.
           The allowed range is shown under the box; amounts outside it are capped.</li>
@@ -128,7 +129,7 @@
         </label>
       </div>
       <p class="muted small">Define <code>target(prices, borrow_rate, savings_rate, cash, equities)</code>: it runs every
-        month after the $1 arrives and returns the leverage to rebalance to (equities ÷ portfolio value, from 0 = all cash
+        month after the income arrives and returns the leverage to rebalance to (equities ÷ portfolio value, from 0 = all cash
         to 1.5 = the maximum). Your program runs in your browser (Python via Pyodide) and is kept in this browser.
         Programs that run without errors are saved, with their results and a random anonymous ID, for research.</p>
       <details class="m-ref">
@@ -138,7 +139,7 @@
             <code>prices[-13]</code> a year ago (fewer than 120 before 1910)</td></tr>
           <tr><td><code>borrow_rate</code></td><td>what debt costs now, per year, as a fraction (0.07 = 7%)</td></tr>
           <tr><td><code>savings_rate</code></td><td>what cash earns now, per year, as a fraction</td></tr>
-          <tr><td><code>cash</code></td><td>your cash after this month's $1 (negative when you owe)</td></tr>
+          <tr><td><code>cash</code></td><td>your cash after this month's income arrives (negative when you owe)</td></tr>
           <tr><td><code>equities</code></td><td>the value of your stock</td></tr>
           <tr><td><code>NAME</code>, <code>START</code></td><td>optional globals: the name shown in the table, and the leverage before the first month (default 1)</td></tr>
         </table>
@@ -159,9 +160,9 @@
     <section class="panel table-panel">
       <h2>Strategy Lab: 30-year returns</h2>
       <p class="muted small">Each strategy is run for 360 months from every possible start month since 1900 under the game's rules:
-        $1 a month, cash at a typical high-yield savings rate, debt at a typical margin rate, margin calls
+        $1 a month growing with inflation, cash at a typical high-yield savings rate, debt at a typical margin rate, margin calls
         above 1.5x leverage, dividends reinvested. The figure is the time-weighted annualized return (monthly
-        portfolio growth chained together, so the timing of the $1 deposits doesn't count), averaged over all starts.</p>
+        portfolio growth chained together, so the timing of the deposits doesn't count), averaged over all starts.</p>
       <div class="table-scroll">
         <table class="compare-table">
           <thead id="lab-head"></thead>

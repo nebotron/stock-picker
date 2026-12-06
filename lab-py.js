@@ -2,7 +2,7 @@
 /*
  * Strategy Lab: run a strategy written in Python (Pyodide) through the same rules engine as the
  * built-in strategies (Sim.targetRunner). The player's code defines
- * target(prices, borrow_rate, savings_rate, cash, equities), called every month after the $1
+ * target(prices, borrow_rate, savings_rate, cash, equities), called every month after the income
  * arrives with those named inputs; it returns the leverage to rebalance to. Used by lab-worker.js in the
  * browser and also loads in Node (with the pyodide npm package) for checks.
  */
@@ -40,7 +40,7 @@ def _step(i, k, lev, cash, stock):
   const EXAMPLES = [
     {
       id: "dip", label: "Lever up after drops, trim at highs",
-      code: `# Your strategy, in Python. target() runs every month, after the $1 arrives, and
+      code: `# Your strategy, in Python. target() runs every month, after the income arrives, and
 # returns the leverage to rebalance to: equities / (cash + equities).
 #   0 = all cash, 1 = fully invested, 1.5 = the maximum (debt = half your value).
 #   Return None to keep last month's target.
@@ -50,7 +50,7 @@ def _step(i, k, lev, cash, stock):
 #                 this month, prices[-13] a year ago (fewer than ${HISTORY} before 1910)
 #   borrow_rate   what debt costs now, per year, as a fraction (0.07 = 7%)
 #   savings_rate  what cash earns now, per year, as a fraction
-#   cash          your cash after this month's $1 (negative when you owe)
+#   cash          your cash after this month's income arrives (negative when you owe)
 #   equities      the value of your stock
 #
 # Optional: NAME names your strategy in the table; START is the leverage

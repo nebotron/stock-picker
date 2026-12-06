@@ -2,7 +2,8 @@
 savings and margin rates the game uses.
 
 Inputs (download to any folder, then pass the paths):
-  sp500.csv  Robert Shiller's monthly S&P composite (via datahub.io "s-and-p-500")
+  sp500.csv  Robert Shiller's monthly S&P composite (via datahub.io "s-and-p-500"); also the
+             source of the consumer price index (cpi), used to grow the monthly income
              https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv
   TB3MS.csv  3-month Treasury bill rate, 1934-present (FRED)
              https://fred.stlouisfed.org/graph/fredgraph.csv?id=TB3MS
@@ -67,7 +68,7 @@ def cash_rate(month):
         return max(0.0, cpaper[month] - spread)
     raise KeyError(month)
 
-dates, prices, divs, rates, saves, calls, margins = [], [], [], [], [], [], []
+dates, prices, divs, rates, saves, calls, margins, cpis = [], [], [], [], [], [], [], []
 last_div = None
 for r in csv.DictReader(open(sp_path)):
     if not r["SP500"]:
@@ -80,6 +81,7 @@ for r in csv.DictReader(open(sp_path)):
     dates.append(m)
     prices.append(round(float(r["SP500"]), 4))
     divs.append(round(d, 4))            # annualized dividend per share
+    cpis.append(round(float(r["Consumer Price Index"]), 3))  # CPI-U (Shiller), for inflation
     rf = cash_rate(m)
     rates.append(round(rf, 2))  # annual % risk-free rate
     saves.append(round(max(SAVINGS_FLOOR, rf - SAVINGS_SPREAD), 2))
@@ -91,9 +93,10 @@ json.dump({
     "source": "S&P: Robert Shiller (via datahub.io/core/s-and-p-500). Risk-free rate: FRED TB3MS (1934+), "
               "NBER short Treasury notes (1920-33), NBER NYC commercial paper minus %.2f pt (1871-1919). "
               "Savings: risk-free - %.1f pt, floor %.1f%%. Broker call rate: NBER NYC call money "
-              "(to Nov 1970), then FRED FEDFUNDS + %.2f pt. Margin: broker call + %.1f pt." % (spread, SAVINGS_SPREAD, SAVINGS_FLOOR, CALL_FF_GAP, MARGIN_SPREAD),
+              "(to Nov 1970), then FRED FEDFUNDS + %.2f pt. Margin: broker call + %.1f pt. CPI: Shiller (CPI-U)." % (spread, SAVINGS_SPREAD, SAVINGS_FLOOR, CALL_FF_GAP, MARGIN_SPREAD),
     "ratesModel": "save=max(%.1f, riskfree-%.1f); margin=broker_call+%.1f" % (SAVINGS_FLOOR, SAVINGS_SPREAD, MARGIN_SPREAD),
     "start": dates[0], "end": dates[-1],
     "price": prices, "dividend": divs, "rate": rates, "save": saves, "call": calls, "margin": margins,
+    "cpi": cpis,
 }, open("data/sp500.json", "w"), separators=(",", ":"))
 print(dates[0], dates[-1], len(dates), "cp spread", round(spread, 2))

@@ -21,7 +21,7 @@
 const History = (() => {
   const FIREBASE_URL = "https://inaturalist-9001d-default-rtdb.firebaseio.com";
   const PATH = "stockPickerGame/sessions";
-  const SCHEMA_VERSION = 3;           // v3: progress snapshot, client identity, saved from first decision
+  const SCHEMA_VERSION = 4;           // v4: income grows with inflation; v3: progress snapshot, client identity
   const SAVE_EVERY = 12;               // months between progress saves
 
   const PLAYERS = "stockPickerGame/players";
@@ -96,14 +96,15 @@ const History = (() => {
         startMonth: monthKey(cfg.s),             // calendar month of month 0 (hidden from the player)
         maxMonths: cfg.n,                        // months of data available; the player decides when to stop
         crowdSeed: cfg.crowdSeed,                // seed of the 1,000 random players (Sim.crowd)
-        monthlyIncome: 1,
+        monthlyIncome: 1,                        // in month 0; then 1 x cpi[i] / cpi[startIndex]
+        incomeGrowth: "cpi",                     // absent in sessions saved before v4: a flat $1
         maxLeverage: Sim.MAX_LEVERAGE,
         rates: "cash earns data/sp500.json save[] (high-yield savings), debt costs margin[] (retail margin); " +
           "annual %, compounded monthly",
         ratesModel: DATA.ratesModel,
         dividendsReinvested: true,
         decisionRule: "x in [-1,1] each month (none in the final month played): x>0 buys x*max(0, 1.5*netWorth - stock), " +
-          "x<0 sells -x of stock; margin check before each monthly $1",
+          "x<0 sells -x of stock; margin check before each monthly income",
         data: { start: DATA.start, end: DATA.end, months: DATA.price.length },
       },
       decisions: [],                            // x per month (index = month)
@@ -204,7 +205,7 @@ const History = (() => {
       },
       result: r6obj({
         meanAnnualReturn: run.mean, worstAnnualReturn: run.worst, bestAnnualReturn: run.best,
-        beatsEachDollarShare: run.beats, bankrupt: run.bankrupt, runMs: Math.round(run.ms),
+        beatsInvestAllIncomeShare: run.beats, bankrupt: run.bankrupt, runMs: Math.round(run.ms),
       }),
     };
     const put = (path, body) => fetch(`${FIREBASE_URL}/${path}.json`, {

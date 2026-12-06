@@ -42,20 +42,22 @@ function monthIndex(key) {
 
 (async () => {
   const sessions = await load();
-  const ctx = Sim.prepare(DATA);
+  // Income grows with inflation in sessions saved from schema v4 on; older ones had a flat $1.
+  const ctxCpi = Sim.prepare(DATA), ctxFlat = Sim.prepare(DATA, { inflation: false });
   const each = Sim.STRATEGIES.find((t) => t.id === "each-dollar");
   const lev = Sim.STRATEGIES.find((t) => t.id === "always-150");
 
   const rows = [];
   for (const [id, s] of Object.entries(sessions)) {
     const st = s.settings || {};
+    const ctx = st.incomeGrowth === "cpi" ? ctxCpi : ctxFlat;
     const decisions = s.decisions || [];
     const months = (s.result && s.result.monthsPlayed) || decisions.length + 1;
     const start = st.startMonth ? monthIndex(st.startMonth) : st.startIndex;
     const row = {
       started: (s.startedAt || "").replace("T", " ").slice(0, 16), id, player: (s.playerId || "?").slice(0, 10), months,
     };
-    if (start == null || start < 0 || start + months > ctx.n) {
+    if (start == null || start < 0 || start + months > ctxCpi.n) {
       rows.push({ ...row, note: "outside current data" });
       continue;
     }

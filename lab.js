@@ -57,7 +57,7 @@ const Lab = (() => {
     head.append(
       th("Strategy"),
       th("Annualized return", `time-weighted · ${MONTHS} months · mean of ${starts.toLocaleString()} starts`),
-      th("Beats investing each $1", "share of start months"),
+      th("Beats investing all income", "share of start months"),
       th("Worst start", "annualized return"));
     $("lab-head").append(head);
 
@@ -227,7 +227,7 @@ const Lab = (() => {
       $("lab-table").append(userRow);
       const sm = summarize(returns);
       status(`Done in ${(msg.ms / 1000).toFixed(1)} s: ${pct(sm.mean)} a year, ` +
-        `beats investing each $1 in ${Math.round(sm.beats * 100)}% of start months.`);
+        `beats investing all income in ${Math.round(sm.beats * 100)}% of start months.`);
       userRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
       let best = -Infinity;
       for (const v of returns) best = Math.max(best, v);

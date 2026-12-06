@@ -6,7 +6,8 @@
  * Rules match the game: in month k of a run starting at index s (i = s + k),
  *   1. if k > 0: shares grow by that month's dividend (always reinvested); positive cash earns
  *      last month's consumer savings rate, a loan (negative cash) costs last month's margin rate
- *   2. $1 arrives in cash (paying down any loan)
+ *   2. the monthly income arrives in cash (paying down any loan): $1 in the first month, then
+ *      growing with inflation, $1 x cpi[i] / cpi[s]
  *   3. the strategy decides: invest all cash (true), hold (false), or rebalance stock to a
  *      target leverage L x net worth (a number, borrowing if needed, at most MAX_LEVERAGE)
  * Final value = net worth = cash + shares * price at the last month (0 if bankrupt).
@@ -26,9 +27,12 @@
     };
   }
 
-  /** Precompute per-month factors. Settings default to the game's: historical rate, dividends. */
+  /**
+   * Precompute per-month factors. Settings default to the game's: historical rates, dividends,
+   * income growing with inflation (inflation: false gives a flat $1, as games saved before it).
+   */
   function prepare(data, settings = {}) {
-    settings = { div: true, ...settings };
+    settings = { div: true, inflation: true, ...settings };
     const n = data.price.length;
     const P = Float64Array.from(data.price);
     const divf = new Float64Array(n);
@@ -40,9 +44,11 @@
       cashf[i] = Math.pow(1 + data.save[i] / 100, 1 / 12);
       loanf[i] = Math.pow(1 + data.margin[i] / 100, 1 / 12);
     }
+    // Consumer price index: the monthly income is $1 x cpi[i] / cpi[start].
+    const cpi = settings.inflation ? Float64Array.from(data.cpi) : new Float64Array(n).fill(1);
     const ath = new Float64Array(n);        // record high up to and including month i
     for (let i = 0, hi = 0; i < n; i++) { hi = Math.max(hi, P[i]); ath[i] = hi; }
-    return { P, divf, cashf, loanf, ath, n };
+    return { P, divf, cashf, loanf, ath, cpi, n, inflation: settings.inflation };
   }
 
 
@@ -73,7 +79,10 @@
 
 
   /** Fresh player state: cash (negative = loan) and shares. */
-  const newState = () => ({ cash: 0, sh: 0, interestPaid: 0, bankrupt: false });
+  const newState = () => ({ cash: 0, sh: 0, interestPaid: 0, bankrupt: false, cpi0: 0, income: 0 });
+
+  /** The monthly income in month i of a run that started at month s: $1 grown with inflation. */
+  const incomeAt = (ctx, s, i) => ctx.cpi[i] / ctx.cpi[s];
 
   /**
    * One month of the game for one player (i = s + k), shared by the game replay, the random
@@ -81,7 +90,7 @@
    *   1. k > 0: dividends reinvested; cash earns / loan costs last month's rate
    *   2. k > 0: margin check: net worth <= 0 -> bankrupt (stops); stock > 1.5x net worth ->
    *      sell down to 1.5x
-   *   3. $1 arrives
+   *   3. the income arrives: $1 in month 0, then $1 x cpi[i] / cpi[start] (st.income)
    *   4. decision x in [-1, 1] (skipped in the last month): x > 0 buys x * buying power, where
    *      buying power = max(0, 1.5 x net worth - stock); x < 0 sells -x of the stock.
    *      Trades under $0.005 are skipped.
@@ -102,7 +111,9 @@
         if (over > 1e-9) { st.sh -= over / P[i]; st.cash += over; forced = over; }
       }
     }
-    st.cash += 1;
+    if (!k) st.cpi0 = ctx.cpi[i];
+    st.income = ctx.cpi[i] / st.cpi0;
+    st.cash += st.income;
     if (!isLast && x) {
       if (x > 0) {
         const bp = Math.max(0, MAX_LEVERAGE * (st.cash + st.sh * P[i]) - st.sh * P[i]);
@@ -128,7 +139,7 @@
     {
       id: "each-dollar",
       name: "Invest each dollar as it comes in",
-      describe: "Put every $1 into the index the month it arrives. Never borrows or sells.",
+      describe: "Put each month's income into the index the month it arrives. Never borrows or sells.",
       start: 1, target: () => 1,
     },
     {
@@ -165,10 +176,10 @@
       st, growth: 1, prev: 0,
       step(k) {
         const i = s + k;
-        stepMonth(ctx, st, i, k, 0, true);         // growth, interest, margin check, $1 arrives
+        stepMonth(ctx, st, i, k, 0, true);         // growth, interest, margin check, income arrives
         if (st.bankrupt) { r.growth = 0; return 0; }
-        // Time-weighted return: this month's growth on last month's value, before the new $1.
-        if (k) r.growth *= (st.cash + st.sh * P[i] - 1) / r.prev;
+        // Time-weighted return: this month's growth on last month's value, before the new income.
+        if (k) r.growth *= (st.cash + st.sh * P[i] - st.income) / r.prev;
         lev = Math.max(0, Math.min(MAX_LEVERAGE, strat.target(ctx, i, k, lev, st)));
         const e = st.cash + st.sh * P[i];
         if (e > 0) {                                // rebalance stock to lev x portfolio value
@@ -236,6 +247,6 @@
   }
 
 
-  root.Sim = { MAX_LEVERAGE, rng, prepare, stepMonth, playGame, crowd, percentile, quantile, grade,
+  root.Sim = { MAX_LEVERAGE, rng, prepare, incomeAt, stepMonth, playGame, crowd, percentile, quantile, grade,
     STRATEGIES, runTarget, targetRunner };
 })(typeof globalThis !== "undefined" ? globalThis : self);

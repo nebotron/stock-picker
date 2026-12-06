@@ -38,7 +38,7 @@ function newGame(config) {
     idx: s,
     cash: 0, shares: 0,      // player; negative cash is a loan
     interestPaid: 0, peakLev: 0, bankrupt: false,
-    bmShares: 0,             // benchmark: invests every $1 immediately
+    bmShares: 0,             // benchmark: invests all its income immediately
     saveCash: 0,             // baseline: never invests
     contributed: 0,
     hist: [],
@@ -79,12 +79,16 @@ function tradeAmount(x) {
   return x >= 0 ? x * buyingPower() : x * g.shares * price(g.idx);
 }
 
+/** This month's income: $1 in the first month, growing with inflation (CPI) after that. */
+const income = () => Sim.incomeAt(GAME_CTX, cfg.s, g.idx);
+
 function deposit() {
   const p = price(g.idx);
-  g.cash += 1;
-  g.saveCash += 1;
-  g.contributed += 1;
-  g.bmShares += 1 / p;
+  const inc = income();
+  g.cash += inc;
+  g.saveCash += inc;
+  g.contributed += inc;
+  g.bmShares += inc / p;
   record();
   g.peakLev = Math.max(g.peakLev, leverage());
 }
@@ -242,7 +246,7 @@ function updateUI() {
   setVal("s-rate-save", (annualRate(g.idx) * 100).toFixed(2) + "%");
   setVal("s-rate-debt", (loanRate(g.idx) * 100).toFixed(2) + "%");
   setVal("s-cash", fmtMoney(g.cash), g.cash < -0.005 ? "down" : null);
-  setVal("s-cash-sub", g.cash < -0.005 ? "debt" : "savings");
+  setVal("s-cash-sub", `${g.cash < -0.005 ? "debt" : "savings"} · +${fmtMoney(income())} income`);
   setVal("s-equity", fmtMoney(g.shares * p));
   setVal("s-equity-sub", `${leverage().toFixed(2)}x leverage`);
   setVal("s-you", fmtMoney(h.you));
