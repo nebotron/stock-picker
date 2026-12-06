@@ -75,21 +75,19 @@ function clientLabel(s) {
     const you = Sim.playGame(ctx, start, months, xs);
     const v100 = Sim.runTarget(ctx, start, months, each).value;
     const v150 = Sim.runTarget(ctx, start, months, lev).value;
-    rows.push({ ...row, you: you.final, v100, v150, vs100: you.final / v100 - 1, vs150: v150 > 0 ? you.final / v150 - 1 : null,
+    rows.push({ ...row, you: you.final, v100, v150,
       note: you.bankrupt ? "bankrupt" : "" });
   }
   rows.sort((a, b) => a.started.localeCompare(b.started));
 
   const money = (v) => (v == null ? "" : "$" + v.toFixed(2));
-  const pct = (v) => (v == null ? "" : (v >= 0 ? "+" : "") + (v * 100).toFixed(1) + "%");
   const cols = [
     ["Started (UTC)", (r) => r.started], ["Player", (r) => r.player], ["Game #", (r) => String(r.game)],
-    ["Client", (r) => r.client], ["Status", (r) => r.status], ["Start", (r) => r.startMonth],
+    ["Client", (r) => r.client], ["Status", (r) => r.status],
     ["Months", (r) => String(r.months)], ["You", (r) => money(r.you)],
-    ["100% invested", (r) => money(r.v100)], ["vs 100%", (r) => pct(r.vs100)],
-    ["150% leveraged", (r) => money(r.v150)], ["vs 150%", (r) => pct(r.vs150)], ["Note", (r) => r.note || ""],
+    ["100% invested", (r) => money(r.v100)], ["150% leveraged", (r) => money(r.v150)], ["Note", (r) => r.note || ""],
   ];
-  const right = new Set(["Game #", "Months", "You", "100% invested", "vs 100%", "150% leveraged", "vs 150%"]);
+  const right = new Set(["Game #", "Months", "You", "100% invested", "150% leveraged"]);
   const cells = rows.map((r) => cols.map(([, f]) => f(r)));
   const w = cols.map(([h], j) => Math.max(h.length, ...cells.map((c) => c[j].length)));
   const fmt = (vals) => vals.map((v, j) => (right.has(cols[j][0]) ? v.padStart(w[j]) : v.padEnd(w[j]))).join("  ").trimEnd();
