@@ -43,7 +43,7 @@ self.onmessage = async (ev) => {
     py.resetPrinted();
     const t0 = performance.now();
     const r = LabPy.run(py, ctx, msg.code, msg.months, (f) => postMessage({ type: "progress", f }));
-    postMessage({ type: "done", name: r.name, returns: r.returns, bankrupt: r.bankrupt,
+    postMessage({ type: "done", name: r.name, returns: r.returns, bankrupt: r.bankrupt, start: r.start,
       ms: performance.now() - t0 }, [r.returns.buffer]);
   } catch (e) {
     postMessage({ type: "error", error: LabPy.cleanError(e), where: e && e.where });

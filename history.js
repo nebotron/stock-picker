@@ -13,6 +13,10 @@
  * A session is first saved when the player makes their first decision (not on page load).
  * Sessions from the same browser share playerId (kept in localStorage) and are indexed under
  * stockPickerGame/players/<playerId>: { client, sessions: { <sessionId>: startedAt } }.
+ *
+ * Every Strategy Lab Python program that runs without errors is saved to
+ * stockPickerGame/strategies/<runId> (code and results) and indexed under
+ * stockPickerGame/players/<playerId>/strategies/<runId>.
  */
 const History = (() => {
   const FIREBASE_URL = "https://inaturalist-9001d-default-rtdb.firebaseio.com";
@@ -21,6 +25,7 @@ const History = (() => {
   const SAVE_EVERY = 12;               // months between progress saves
 
   const PLAYERS = "stockPickerGame/players";
+  const STRATEGIES = "stockPickerGame/strategies";
 
   let session = null;
   let lastSaved = 0;
@@ -179,9 +184,43 @@ const History = (() => {
     return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
   }
 
+  /** Save one successful Strategy Lab run: the Python code and its results. */
+  function saveStrategy(run) {
+    const now = new Date().toISOString();
+    const id = now.replace(/[-:.TZ]/g, "").slice(0, 14) + "_" + randomId(8);
+    const pid = playerId();
+    const record = {
+      v: 1,
+      kind: "strategy-lab",
+      id, playerId: pid, createdAt: now,
+      client: clientInfo(),
+      name: run.name,
+      code: run.code,
+      start: run.start,
+      settings: {
+        months: run.months, starts: run.starts, maxLeverage: Sim.MAX_LEVERAGE,
+        data: { start: DATA.start, end: DATA.end, months: DATA.price.length },
+        pyodide: run.pyodide,
+      },
+      result: r6obj({
+        meanAnnualReturn: run.mean, worstAnnualReturn: run.worst, bestAnnualReturn: run.best,
+        beatsEachDollarShare: run.beats, bankrupt: run.bankrupt, runMs: Math.round(run.ms),
+      }),
+    };
+    const put = (path, body) => fetch(`${FIREBASE_URL}/${path}.json`, {
+      method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+    }).then((r) => r.ok).catch(() => false);
+    return Promise.all([
+      put(`${STRATEGIES}/${id}`, record),
+      put(`${PLAYERS}/${pid}/strategies/${id}`, now),
+      put(`${PLAYERS}/${pid}/lastSeen`, now),
+    ]).then((oks) => oks[0]);
+  }
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden" && started() && session.status === "playing") save();
   });
 
-  return { start, recordMonth, decision, marginCall, finish, save, monthKey, current: () => session };
+  return { start, recordMonth, decision, marginCall, finish, save, monthKey, saveStrategy,
+    current: () => session };
 })();

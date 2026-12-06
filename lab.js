@@ -10,7 +10,7 @@ const Lab = (() => {
   const BASELINE = "each-dollar";
   let rendered = false;
   let baseline = null;                     // per-start annual returns of the baseline strategy
-  let worker = null, running = false, userRow = null;
+  let worker = null, running = false, userRow = null, runningCode = "";
 
   /* ---------- Results table ---------- */
 
@@ -178,7 +178,8 @@ const Lab = (() => {
     $("lab-progress").hidden = false;
     $("lab-progress-bar").style.width = "0%";
     status("Loading Python…");
-    worker.postMessage({ type: "run", code: $("lab-code").value, months: MONTHS });
+    runningCode = $("lab-code").value;   // the code as it was when Run was pressed
+    worker.postMessage({ type: "run", code: runningCode, months: MONTHS });
   }
 
   function finish() {
@@ -228,6 +229,13 @@ const Lab = (() => {
       status(`Done in ${(msg.ms / 1000).toFixed(1)} s: ${pct(sm.mean)} a year, ` +
         `beats investing each $1 in ${Math.round(sm.beats * 100)}% of start months.`);
       userRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      let best = -Infinity;
+      for (const v of returns) best = Math.max(best, v);
+      History.saveStrategy({
+        name: msg.name, code: runningCode, start: msg.start, months: MONTHS, starts: returns.length,
+        mean: sm.mean, worst: sm.worst, best, beats: sm.beats, bankrupt: msg.bankrupt, ms: msg.ms,
+        pyodide: LabPy.PYODIDE_VERSION,
+      });
     }
   }
 

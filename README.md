@@ -89,8 +89,14 @@ it ends. Abandoned sessions keep `status: "playing"`. Each record holds:
 - `client`: a coarse description: `label` (e.g. "Safari on iOS"), OS, browser, language, time zone,
   screen size, touch, user agent and page URL
 
+Every Strategy Lab program that runs without errors is saved to
+`stockPickerGame/strategies/<runId>`: `code`, `name`, `start` (START), `settings` (months per run,
+number of starts, leverage cap, data range, Pyodide version), `result` (mean, worst and best
+annualized return, share of starts beating investing each $1, bankruptcies, run time), `playerId`,
+`client` and `createdAt`. Failed or stopped runs aren't saved.
+
 Each player also has an index at `stockPickerGame/players/<playerId>`: `client`, `lastSeen` and
-`sessions: { <sessionId>: startedAt }`.
+`sessions: { <sessionId>: startedAt }` and `strategies: { <runId>: createdAt }`.
 
 `FIREBASE_DB_SECRET=... python3 scripts/list_sessions.py` lists every session grouped by player
 (`--json out.json` also saves them all). `FIREBASE_DB_SECRET=... node scripts/sessions_table.js` prints
