@@ -83,9 +83,8 @@ function clientLabel(s) {
   const money = (v) => (v == null ? "" : "$" + v.toFixed(2));
   const cols = [
     ["Started (UTC)", (r) => r.started], ["Player", (r) => r.player], ["Game #", (r) => String(r.game)],
-    ["Client", (r) => r.client], ["Status", (r) => r.status],
-    ["Months", (r) => String(r.months)], ["You", (r) => money(r.you)],
-    ["100% invested", (r) => money(r.v100)], ["150% leveraged", (r) => money(r.v150)], ["Note", (r) => r.note || ""],
+    ["You", (r) => money(r.you)], ["100% invested", (r) => money(r.v100)], ["150% leveraged", (r) => money(r.v150)],
+    ["Months", (r) => String(r.months)], ["Note", (r) => r.note || ""],
   ];
   const right = new Set(["Game #", "Months", "You", "100% invested", "150% leveraged"]);
   const cells = rows.map((r) => cols.map(([, f]) => f(r)));
