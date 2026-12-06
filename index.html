@@ -120,6 +120,45 @@
 
 
   <main id="lab" class="layout" hidden>
+    <section class="panel code-panel" aria-label="Write a strategy">
+      <div class="panel-head">
+        <h2>Write your own strategy in Python</h2>
+        <label class="muted small example-pick">Start from
+          <select id="lab-example"></select>
+        </label>
+      </div>
+      <p class="muted small">Define <code>target(m)</code>: it runs every month after the $1 arrives and returns the
+        leverage to rebalance to (stock ÷ portfolio value, from 0 = all cash to 1.5 = the maximum). It sees only
+        the past: <code>m.prices</code> ends at this month. Your program runs in your browser (Python via Pyodide)
+        and is kept in this browser.</p>
+      <details class="m-ref">
+        <summary class="small">What <code>m</code> has</summary>
+        <table class="small">
+          <tr><td><code>m.month</code></td><td>months since the start of this run (0, 1, 2, …)</td></tr>
+          <tr><td><code>m.price</code>, <code>m.prev_price</code></td><td>index level this month and last month</td></tr>
+          <tr><td><code>m.change</code></td><td>this month's change, e.g. −0.06 for a 6% drop</td></tr>
+          <tr><td><code>m.prices</code></td><td>every month's index level from 1900 to now (<code>m.prices[-13]</code> is a year ago)</td></tr>
+          <tr><td><code>m.high</code>, <code>m.at_record</code>, <code>m.drawdown</code></td><td>record high so far, whether this month is a new record, how far below it (e.g. −0.25)</td></tr>
+          <tr><td><code>m.dividend_yield</code>, <code>m.savings_rate</code>, <code>m.margin_rate</code></td><td>annual, as fractions (0.05 = 5%)</td></tr>
+          <tr><td><code>m.leverage</code></td><td>your target last month</td></tr>
+          <tr><td><code>m.cash</code>, <code>m.stock</code>, <code>m.value</code></td><td>your account after this month's $1 (cash is negative when you owe)</td></tr>
+          <tr><td><code>m.memory</code></td><td>a dict kept from month to month within one run</td></tr>
+          <tr><td><code>NAME</code>, <code>START</code></td><td>optional globals: the name shown in the table, and the leverage before month 0 (default 1)</td></tr>
+        </table>
+        <p class="small muted">Return a number (clamped to 0–1.5) or <code>None</code> to keep last month's leverage.
+          <code>print()</code> output appears below the editor.</p>
+      </details>
+      <textarea id="lab-code" class="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off"
+        aria-label="Python strategy code"></textarea>
+      <div class="btn-group run-row">
+        <button class="btn primary" id="lab-run">Run strategy</button>
+        <button class="btn" id="lab-stop" hidden>Stop</button>
+        <span class="muted small" id="lab-status">Ctrl+Enter runs it.</span>
+      </div>
+      <div class="progress" id="lab-progress" hidden><div class="progress-bar" id="lab-progress-bar"></div></div>
+      <pre class="lab-output" id="lab-output" hidden></pre>
+    </section>
+
     <section class="panel table-panel">
       <h2>Strategy Lab: 30-year returns</h2>
       <p class="muted small">Each strategy is run for 360 months from every possible start month since 1900 under the game's rules:
@@ -164,6 +203,7 @@
   <script src="sim.js"></script>
   <script src="history.js"></script>
   <script src="app.js"></script>
+  <script src="lab-py.js"></script>
   <script src="lab.js"></script>
 </body>
 </html>

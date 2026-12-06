@@ -195,3 +195,26 @@ select { background: var(--surface-2); color: var(--text-primary); border: 1px s
 .money-input span { color: var(--text-secondary); }
 .money-input input { width: 130px; background: transparent; border: 0; color: var(--text-primary); font: inherit; font-size: 1.05rem; padding: 8px 0; font-variant-numeric: tabular-nums; outline: none; }
 #trade-range { font-size: .78rem; }
+
+/* Strategy Lab: Python editor */
+.code-panel { padding: 14px 16px; display: grid; gap: 10px; }
+.code-panel .panel-head { padding: 0; }
+.code-panel h2 { font-size: 1rem; margin: 0; }
+.code-panel p { margin: 0; line-height: 1.5; }
+.code-panel code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+.example-pick { display: inline-flex; align-items: center; gap: 6px; }
+.example-pick select { background: var(--surface-2); color: var(--text-primary); border: 1px solid #3a3a3a; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: .85rem; }
+.code-editor { width: 100%; resize: vertical; background: #0b0b0c; color: var(--text-primary); border: 1px solid #3a3a3a; border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85rem; line-height: 1.45; tab-size: 4; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.code-editor:focus { outline: none; border-color: #338ced; }
+.run-row { gap: 12px; }
+.progress { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.progress-bar { height: 100%; width: 0; background: var(--series-you); transition: width .15s; }
+.lab-output { margin: 0; max-height: 260px; overflow: auto; background: #0b0b0c; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; line-height: 1.4; white-space: pre-wrap; color: var(--text-secondary); }
+.lab-output .err { color: var(--bad); }
+.compare-table tr.user-row td { background: rgba(51, 140, 237, 0.08); }
+.compare-table tr.user-row .strat-name { color: var(--series-you); }
+.m-ref summary { cursor: pointer; color: var(--text-secondary); }
+.m-ref table { border-collapse: collapse; margin: 8px 0 4px; }
+.m-ref td { padding: 3px 14px 3px 0; vertical-align: top; color: var(--text-secondary); }
+.m-ref td:first-child { white-space: nowrap; }
+.m-ref p { margin: 4px 0 0; }

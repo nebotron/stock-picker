@@ -121,7 +121,8 @@
   /**
    * Strategy Lab strategies. Each holds a target leverage (stock / portfolio value) and, every
    * month after the $1 arrives, rebalances to it (buying with cash or debt, or selling).
-   * target(ctx, i, k, current) returns this month's target given the previous one.
+   * target(ctx, i, k, current, state) returns this month's target given the previous one (state is
+   * the player state after the $1 arrived: { cash, sh }). Optional begin(s) runs before each run.
    */
   const STRATEGIES = [
     {
@@ -159,6 +160,7 @@
     const st = newState();
     const P = ctx.P;
     let lev = strat.start;
+    if (strat.begin) strat.begin(s);
     const r = {
       st, growth: 1, prev: 0,
       step(k) {
@@ -167,7 +169,7 @@
         if (st.bankrupt) { r.growth = 0; return 0; }
         // Time-weighted return: this month's growth on last month's value, before the new $1.
         if (k) r.growth *= (st.cash + st.sh * P[i] - 1) / r.prev;
-        lev = Math.min(MAX_LEVERAGE, strat.target(ctx, i, k, lev));
+        lev = Math.max(0, Math.min(MAX_LEVERAGE, strat.target(ctx, i, k, lev, st)));
         const e = st.cash + st.sh * P[i];
         if (e > 0) {                                // rebalance stock to lev x portfolio value
           const want = lev * e;

@@ -47,11 +47,27 @@ return over 30 years (360 months), averaged over every possible start month sinc
 - **Lever up after drops, trim at records**: start at 100%; after a month down more than 5% go to
   150% leverage; at an all-time record cut leverage by 5 points (not below 0%); otherwise keep it
 
+Below the built-ins, **write your own strategy in Python**. Define `target(m)`; it runs every month
+after the $1 arrives and returns the leverage to rebalance to (0 = all cash, 1 = fully invested, 1.5 =
+the maximum; `None` keeps last month's). `m` has the month number, this month's price and change,
+`m.prices` (every month from 1900 through now, never the future), the record high and drawdown, the
+dividend yield, savings and margin rates, your last target and account, and `m.memory`, a dict kept
+within one run. Optional globals `NAME` and `START` set the table label and the first month's leverage.
+The editor has examples (the built-ins rewritten in Python reproduce their numbers exactly), keeps your
+code in localStorage, and shows `print()` output and Python errors with the month they happened in.
+Your strategy is added to the table, with the share of start months where it beats investing each
+dollar and its worst start.
+
+Python runs in the browser with [Pyodide](https://pyodide.org) (loaded from the jsDelivr CDN when the
+tab opens) in a module Web Worker (`lab-worker.js`), calling the same rules engine (`Sim.runTarget`)
+as the built-ins; about 420,000 monthly calls take around a second.
+
 The time-weighted return chains each month's growth (value before the new $1 over last month's
 value), so it measures the strategy rather than the deposits. Bankruptcy counts as -100%.
 
 Code: `sim.js` (rules engine: random players and replays; also runs in Node), `ui.js` (helpers and
-the histogram), `history.js` (saving sessions), `app.js` (the game), `lab.js` (Strategy Lab).
+the histogram), `history.js` (saving sessions), `app.js` (the game), `lab.js` (Strategy Lab), `lab-py.js` (Python harness and examples),
+`lab-worker.js` (runs Python off the main thread).
 
 ## Play history
 
