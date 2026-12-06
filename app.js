@@ -45,6 +45,7 @@ function newGame(config) {
     decisions: [],           // one per month: { m, x, amt } (amt: + bought / - sold, dollars)
   };
   view.yMin = view.yMax = view.pfMax = null;
+  History.start(cfg);
   deposit();
   lastTick = performance.now();
   $("trade-x").value = 0;
@@ -92,6 +93,7 @@ function record() {
     contrib: g.contributed,
     invFrac: inv / (g.cash + inv || 1),
   };
+  History.recordMonth(k, { price: p, cash: g.cash, stock: inv, netWorth: g.cash + inv, market: g.hist[k].mkt, savings: g.saveCash });
 }
 
 function buy(amount, silent) {
@@ -112,7 +114,9 @@ function decide(x) {
   x = clamp(+x || 0, -1, 1);
   const before = g.shares * price(g.idx);
   trade(x);
-  g.decisions.push({ m: g.idx - cfg.s, x, amt: +(g.shares * price(g.idx) - before).toFixed(6) });
+  const amt = g.shares * price(g.idx) - before;
+  g.decisions.push({ m: g.idx - cfg.s, x, amt: +amt.toFixed(6) });
+  History.decision(g.idx - cfg.s, x, amt);
   advance();
 }
 
@@ -170,6 +174,7 @@ function marginCheck() {
   if (g.shares <= 0) return;
   if (e <= 0) {
     g.trades.push({ i: g.idx, type: "margin", amt: g.shares * p });
+    History.marginCall(g.idx - cfg.s, g.shares * p);
     g.cash = e; g.shares = 0; g.bankrupt = true;
     setTimeout(finish, ANIM_MS + 250);
     return;
@@ -179,6 +184,7 @@ function marginCheck() {
     g.shares -= over / p;
     g.cash += over;
     g.trades.push({ i: g.idx, type: "margin", amt: over });
+    History.marginCall(g.idx - cfg.s, over);
   }
 }
 
@@ -295,6 +301,16 @@ function showResults() {
     `Buying every month would have ranked ${ordinal(pct(h.mkt))}; buying the dip (below 90% of the record high) ${ordinal(pct(dip))}.`;
 
   const randMed = Sim.quantile(rand, 0.5);
+
+  // Save the finished session, with a replay of the decisions as a consistency check.
+  const replay = Sim.playGame(ctx, cfg.s, cfg.n, g.decisions.map((d) => d.x));
+  History.finish({
+    netWorth: h.you, market: h.mkt, savings: h.save, contributed: h.contrib,
+    buyTheDip90: dip, leveraged15: lev, randomMedian: randMed,
+    percentile: youPct, grade: gr, bankrupt: g.bankrupt, monthsPlayed: g.idx - cfg.s + 1,
+    peakLeverage: g.peakLev, loanInterestPaid: g.interestPaid, marginCalls: g.trades.filter((t) => t.type === "margin").length,
+    replayMatches: Math.abs(replay.final - h.you) < 1e-6 * Math.max(1, Math.abs(h.you)),
+  });
   const rows = [
     ["You", h.you, css("--series-you")],
     ["Market (buy every month)", h.mkt, css("--series-mkt")],

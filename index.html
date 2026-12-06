@@ -229,6 +229,7 @@
             −1 sells all your stock, 0 holds, +1 buys as much as allowed. Then the next month arrives.</li>
           <li>You can <b>borrow</b> to buy more than your cash, up to <b>1.5x leverage</b> (debt up to 50% of your net worth).
             If a drop pushes you over 1.5x, stock is sold automatically (a margin call). Net worth at zero means bankruptcy.</li>
+          <li>Your game (settings, each month's decision and the results, under a random anonymous ID) is saved for research.</li>
           <li>Cash earns the historical <b>risk-free rate</b> (T-bills). Loans cost that rate plus about <b>0.17% a month</b>. Rates are shown per month. Dividends are reinvested.</li>
         </ul>
       </fieldset>
@@ -277,6 +278,7 @@
 
   <script src="ui.js"></script>
   <script src="sim.js"></script>
+  <script src="history.js"></script>
   <script src="app.js"></script>
   <script src="lab.js"></script>
 </body>

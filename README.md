@@ -52,6 +52,22 @@ table. Click any start date on the chart to play that period yourself.
 Code layout: `sim.js` (simulation engine shared by the game, the lab and `worker.js`), `ui.js`
 (helpers and canvas charts), `app.js` (game), `lab.js` (Strategy Lab).
 
+## Play history
+
+Every game is saved to the iNaturalistReactNative project's Firebase Realtime Database under
+`stockPickerGame/sessions/<sessionId>` (REST API, no SDK; the database accepts unauthenticated
+writes and requires auth for reads). A session is saved when it starts, every 12 months, when the
+tab is hidden, and when it ends. Each record holds:
+
+- `settings`: start index and month, length, income, leverage cap, loan spread, data range
+- `decisions`: the decision x in [−1, 1] for each month; `trades` and `marginCalls`
+- `trace`: per-month price, cash, stock, net worth, market and savings-only values
+- `result`: final values, percentile and grade, and `replayMatches`
+- `playerId`: a random anonymous id kept in the browser's localStorage
+
+`node scripts/replay_session.js session.json` rebuilds a session from its settings and decisions
+(`Sim.playGame` in `sim.js`) and checks it against the saved trace.
+
 ## Data
 
 `data/sp500.json` is built by `scripts/build_data.py` from:

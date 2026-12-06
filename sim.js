@@ -126,6 +126,55 @@
     return Math.max(0, cash + sh * P[s + n - 1]);
   }
 
+  /**
+   * Replay a player's game exactly as the game plays it, from the start index, length and the
+   * list of monthly decisions (x in [-1, 1], index = month, 0-based). Used to verify saved
+   * sessions. Each month k (i = s + k):
+   *   1. k > 0: dividends reinvested; cash earns / loan costs last month's rate
+   *   2. k > 0: margin check: net worth <= 0 -> bankrupt (game over); stock > 1.5x net worth ->
+   *      sell down to 1.5x
+   *   3. $1 arrives
+   *   4. decision (not in the last month): x > 0 buys x * buying power, where buying power =
+   *      max(0, 1.5 x net worth - stock); x < 0 sells -x of the stock. Trades under $0.005 are skipped.
+   * Returns { final, bankrupt, marginCalls, interestPaid, trace: [{ m, price, cash, stock, value }] }.
+   */
+  function playGame(ctx, s, n, decisions) {
+    const { P, divf, cashf, loanf } = ctx;
+    let cash = 0, sh = 0, interestPaid = 0, bankrupt = false;
+    const marginCalls = [], trace = [];
+    for (let k = 0; k < n; k++) {
+      const i = s + k;
+      if (k) {
+        sh *= divf[i];
+        if (cash >= 0) cash *= cashf[i - 1];
+        else { const before = cash; cash *= loanf[i - 1]; interestPaid += before - cash; }
+        if (sh > 0) {
+          const e = cash + sh * P[i];
+          if (e <= 0) {
+            marginCalls.push({ m: k, amt: sh * P[i] });
+            cash = e; sh = 0; bankrupt = true;
+            trace.push({ m: k, price: P[i], cash, stock: 0, value: cash });
+            break;
+          }
+          const over = sh * P[i] - MAX_LEVERAGE * e;
+          if (over > 1e-9) { sh -= over / P[i]; cash += over; marginCalls.push({ m: k, amt: over }); }
+        }
+      }
+      cash += 1;
+      const x = k < n - 1 ? Math.max(-1, Math.min(1, +decisions[k] || 0)) : 0;
+      if (x > 0) {
+        const bp = Math.max(0, MAX_LEVERAGE * (cash + sh * P[i]) - sh * P[i]);
+        const amt = Math.min(x * bp, bp);
+        if (amt >= 0.005) { cash -= amt; sh += amt / P[i]; }
+      } else if (x < 0) {
+        const shs = sh * -x, amt = shs * P[i];
+        if (amt >= 0.005) { sh -= shs; cash += amt; }
+      }
+      trace.push({ m: k, price: P[i], cash, stock: sh * P[i], value: cash + sh * P[i] });
+    }
+    return { final: trace[trace.length - 1].value, bankrupt, marginCalls, interestPaid, trace };
+  }
+
   /** Final value of a catalog strategy, averaging random ones over several seeds. */
   function runStrategy(ctx, s, n, key, value) {
     const st = STRATEGIES[key];
@@ -203,5 +252,5 @@
     return { periods, n, m, dca, rand };
   }
 
-  root.Sim = { LOAN_SPREAD, MAX_LEVERAGE, rng, prepare, run, runStrategy, randomFinals, percentile, quantile, grade, sweep, STRATEGIES };
+  root.Sim = { LOAN_SPREAD, MAX_LEVERAGE, rng, prepare, run, runStrategy, randomFinals, percentile, quantile, grade, sweep, playGame, STRATEGIES };
 })(typeof globalThis !== "undefined" ? globalThis : self);
