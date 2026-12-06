@@ -170,7 +170,6 @@ function advance() {
   marginCheck();                      // the market moved: enforce the leverage cap first
   g.crowd.step(g.idx - cfg.s);
   g.lev150Value = g.lev150.step(g.idx - cfg.s);
-  $("invest-amt").value = "1.00";
   if (g.bankrupt) { record(); lastTick = performance.now(); updateUI(); return; }
   deposit();
   lastTick = performance.now();
