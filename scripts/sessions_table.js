@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * Table of every saved game session: when it started, the client (player id and browser), how far
- * it got, and the player's portfolio value compared with two strategies on the same months:
+ * Table of every saved game session: when it started, the player id, the player's portfolio value
+ * and two strategies on the same months, and how many months it ran. The strategies are:
  * investing every $1 (100% invested, no debt) and always 150% leveraged.
  *
  * Each session is replayed from its start month and decisions with the current data and rates
@@ -11,6 +11,7 @@
  * Usage:
  *   FIREBASE_DB_SECRET=... node scripts/sessions_table.js           # fetch from Firebase
  *   node scripts/sessions_table.js --file sessions.json              # or use an export
+ *   ... --markdown                                                   # print a Markdown table
  *   ... --csv out.csv                                                # also write a CSV
  */
 "use strict";
@@ -39,17 +40,6 @@ function monthIndex(key) {
   return (y - y0) * 12 + (m - m0);
 }
 
-function clientLabel(s) {
-  const c = s.client || {};
-  if (c.label) return c.label;
-  const ua = c.userAgent || "";
-  const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS"
-    : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "?";
-  const br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /CriOS|Chrome\//.test(ua) ? "Chrome"
-    : /Safari\//.test(ua) ? "Safari" : "?";
-  return `${br} on ${os}`;
-}
-
 (async () => {
   const sessions = await load();
   const ctx = Sim.prepare(DATA);
@@ -63,9 +53,7 @@ function clientLabel(s) {
     const months = (s.result && s.result.monthsPlayed) || decisions.length + 1;
     const start = st.startMonth ? monthIndex(st.startMonth) : st.startIndex;
     const row = {
-      started: (s.startedAt || "").replace("T", " ").slice(0, 16), id, player: (s.playerId || "?").slice(0, 10),
-      game: s.playerSessionNumber ?? "", client: clientLabel(s), status: s.status || "?",
-      startMonth: st.startMonth || "?", months,
+      started: (s.startedAt || "").replace("T", " ").slice(0, 16), id, player: (s.playerId || "?").slice(0, 10), months,
     };
     if (start == null || start < 0 || start + months > ctx.n) {
       rows.push({ ...row, note: "outside current data" });
@@ -82,19 +70,31 @@ function clientLabel(s) {
 
   const money = (v) => (v == null ? "" : "$" + v.toFixed(2));
   const cols = [
-    ["Started (UTC)", (r) => r.started], ["Player", (r) => r.player], ["Game #", (r) => String(r.game)],
+    ["Started (UTC)", (r) => r.started], ["Player", (r) => r.player],
     ["You", (r) => money(r.you)], ["100% invested", (r) => money(r.v100)], ["150% leveraged", (r) => money(r.v150)],
-    ["Months", (r) => String(r.months)], ["Note", (r) => r.note || ""],
+    ["Months", (r) => String(r.months)],
   ];
-  const right = new Set(["Game #", "Months", "You", "100% invested", "150% leveraged"]);
+  // Only show the note column when some session has a note (bankrupt, or outside the data).
+  if (rows.some((r) => r.note)) cols.push(["Note", (r) => r.note || ""]);
+  const right = new Set(["Months", "You", "100% invested", "150% leveraged"]);
   const cells = rows.map((r) => cols.map(([, f]) => f(r)));
-  const w = cols.map(([h], j) => Math.max(h.length, ...cells.map((c) => c[j].length)));
-  const fmt = (vals) => vals.map((v, j) => (right.has(cols[j][0]) ? v.padStart(w[j]) : v.padEnd(w[j]))).join("  ").trimEnd();
-  console.log(fmt(cols.map(([h]) => h)));
-  console.log(w.map((n) => "-".repeat(n)).join("  "));
-  for (const c of cells) console.log(fmt(c));
   const players = new Set(rows.map((r) => r.player)).size;
-  console.log(`\n${rows.length} sessions, ${players} players. Values replayed with current data (${DATA.ratesModel}).`);
+  const footer = `${rows.length} sessions, ${players} players. Values replayed with current data (${DATA.ratesModel}).`;
+
+  if (process.argv.includes("--markdown")) {
+    const esc = (v) => v.replace(/\|/g, "\\|");
+    console.log("| " + cols.map(([h]) => h).join(" | ") + " |");
+    console.log("|" + cols.map(([h]) => (right.has(h) ? "---:" : "---")).join("|") + "|");
+    for (const c of cells) console.log("| " + c.map(esc).join(" | ") + " |");
+    console.log(`\n${footer}`);
+  } else {
+    const w = cols.map(([h], j) => Math.max(h.length, ...cells.map((c) => c[j].length)));
+    const fmt = (vals) => vals.map((v, j) => (right.has(cols[j][0]) ? v.padStart(w[j]) : v.padEnd(w[j]))).join("  ").trimEnd();
+    console.log(fmt(cols.map(([h]) => h)));
+    console.log(w.map((n) => "-".repeat(n)).join("  "));
+    for (const c of cells) console.log(fmt(c));
+    console.log(`\n${footer}`);
+  }
 
   if (arg("--csv")) {
     const q = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
