@@ -84,14 +84,20 @@ tab is hidden, and when it ends. Abandoned sessions keep `status: "playing"`. Ea
 - **Savings rate** (what cash earns): a typical high-yield savings account, modeled as the
   risk-free rate minus 0.5 points, but never below 0.5% a year (what online banks paid when
   T-bills were near zero). For example about 4.7% in 2024, 0.5% in 2021, 14.5% in 1981.
-- **Margin rate** (what debt costs): a typical retail margin account on a small balance, modeled as
-  the bank prime rate (`MPRIME`, 1949–present) plus 4 points, but never below 8% a year (big retail
-  brokers charged small balances about 8–9% even when prime was 3.25%). Before 1949 it uses the New York
-  call-money rate (NBER, `M13001USM156NNBR`) that broker loans were priced from; it matches prime
-  closely over 1949–70. For example about 12.5% in 2024, 8% in 2021, 24% in 1981.
+- **Margin rate** (what debt costs): a low-cost retail margin account, modeled as the historical
+  **broker call rate** plus 0.5 points. The broker call rate is what brokers pay banks to fund their
+  customers' margin loans and what retail margin rates are quoted off. No historical series of retail
+  margin rates exists, so the markup is an assumption: Interactive Brokers charges small balances fed
+  funds + 1.5 (about call + 0.2), and Ayres & Nalebuff's "Diversification Across Time" uses call + 0.3.
+  - Through Nov 1970: the New York call money rate (NBER, `M13001USM156NNBR`)
+  - Dec 1970–present: the effective federal funds rate (FRED `FEDFUNDS`) plus 1.29 points, the median
+    gap between the two series over their 1954–70 overlap
+  - For example about 7.1% in 2024, 1.9% in 2021, 21% in 1981, and 1.5% in 1933–46, when call money
+    was posted at 1%. Call money spiked in panics (45% a year for a month in 1907); those are kept.
+  LIBOR isn't used: it only covers 1986–2023.
 
 The data set starts in January 1900 (`FIRST_MONTH`). The spreads and floors are constants at the top of the script. Its docstring lists the download URLs. Run it as
-`python3 scripts/build_data.py sp500.csv TB3MS.csv TNOTE.csv CP.csv PRIME.csv CALL.csv`.
+`python3 scripts/build_data.py sp500.csv TB3MS.csv TNOTE.csv CP.csv FEDFUNDS.csv CALL.csv`.
 
 ## Running locally
 
