@@ -31,8 +31,8 @@ The page shows:
 - the market index over time, with your trades and margin calls
 - the portfolio value of the "invest all cash, never take debt" strategy
 - a histogram of **1,000 random players** on the same months, who each month invest a random
-  amount between selling everything and the 1.5x maximum, with your value and the invest-all-cash
-  value marked. Your final percentile among them is your grade (A+ 95+, A 85+, B 70+, C 50+,
+  amount between selling everything and the 1.5x maximum, with your value, the invest-all-cash
+  value and the always-150%-leveraged value marked. Your final percentile among them is your grade (A+ 95+, A 85+, B 70+, C 50+,
   D 30+, F below 30).
 
 All times are in months.

@@ -80,12 +80,13 @@
         <div class="legend" role="list">
           <span role="listitem"><i class="key key-you"></i>You</span>
           <span role="listitem"><i class="key key-mkt"></i>Invest all cash</span>
+          <span role="listitem"><i class="key key-lev"></i>Always 150% leveraged</span>
           <span role="listitem"><i class="key" style="background:var(--random)"></i>Random players</span>
         </div>
       </div>
       <p class="muted small chart-hint" id="crowd-sub">Each month every random player invests a random amount between selling everything and the 1.5x maximum.</p>
       <div class="chart-wrap hist">
-        <canvas id="crowd-hist" aria-label="Histogram of random players' portfolio values, with your value and the invest-all-cash value marked"></canvas>
+        <canvas id="crowd-hist" aria-label="Histogram of random players' portfolio values, with your value, the invest-all-cash value and the always-150%-leveraged value marked"></canvas>
         <div class="tooltip" id="crowd-tip" hidden></div>
       </div>
     </section>

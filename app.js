@@ -47,9 +47,12 @@ function newGame(config) {
     over: false,
     decisions: [],           // one per month: { m, x, amt } (amt: + bought / - sold, dollars)
     crowd: Sim.crowd(GAME_CTX, s, cfg.n, CROWD_SIZE, cfg.crowdSeed),
+    lev150: Sim.targetRunner(GAME_CTX, s, Sim.STRATEGIES.find((t) => t.id === "always-150")),
+    lev150Value: 0,
   };
   view.yMin = view.yMax = null;
   History.start(cfg);
+  g.lev150Value = g.lev150.step(0);
   deposit();
   g.crowd.step(0);
   lastTick = performance.now();
@@ -93,6 +96,7 @@ function record() {
   g.hist[k] = {
     you: g.cash + inv,
     mkt: g.bmShares * p,
+    lev: g.lev150Value,
     save: g.saveCash,
     contrib: g.contributed,
     invFrac: inv / (g.cash + inv || 1),
@@ -165,6 +169,7 @@ function advance() {
   g.saveCash *= r;
   marginCheck();                      // the market moved: enforce the leverage cap first
   g.crowd.step(g.idx - cfg.s);
+  g.lev150Value = g.lev150.step(g.idx - cfg.s);
   $("invest-amt").value = "1.00";
   if (g.bankrupt) { record(); lastTick = performance.now(); updateUI(); return; }
   deposit();
@@ -316,6 +321,7 @@ function showResults() {
   for (const [name, v, color, pc] of [
     ["You", h.you, css("--series-you"), ordinal(youPct)],
     ["Invest all cash, no debt", h.mkt, css("--series-mkt"), ordinal(mktPct)],
+    ["Always 150% leveraged", h.lev, css("--series-lev"), ordinal(pct(h.lev))],
     ["Typical random player", randMed, css("--random"), "50th"],
   ]) {
     const tr = el("tr");
@@ -352,7 +358,7 @@ function drawCrowd() {
   const k = g.idx - cfg.s;
   const sorted = crowdSorted();
   const q = (f) => Sim.quantile(sorted, f);
-  let lo = Math.min(q(0.005), h.you, h.mkt), hi = Math.max(q(0.995), h.you, h.mkt);
+  let lo = Math.min(q(0.005), h.you, h.mkt, h.lev), hi = Math.max(q(0.995), h.you, h.mkt, h.lev);
   const span0 = Math.max(q(0.995) - q(0.005), 0.5);
   lo = Math.max(lo, q(0.005) - span0 * 0.5); hi = Math.min(hi, q(0.995) + span0 * 0.5);
   const pad = Math.max((hi - lo) * 0.04, 0.05); lo -= pad; hi += pad;
@@ -363,12 +369,14 @@ function drawCrowd() {
   $("crowd-title").textContent = `You vs. ${CROWD_SIZE.toLocaleString()} random players, month ${k + 1}`;
   $("crowd-sub").textContent =
     `Each month every random player invests a random amount between selling everything and the 1.5x maximum. ` +
-    `You're ahead of ${Math.round(youPct)}% of them; investing all cash is ahead of ${Math.round(Sim.percentile(sorted, h.mkt))}%.`;
+    `You're ahead of ${Math.round(youPct)}% of them; investing all cash is ahead of ${Math.round(Sim.percentile(sorted, h.mkt))}%, ` +
+    `always 150% leveraged ${Math.round(Sim.percentile(sorted, h.lev))}%.`;
   Charts.histogram($("crowd-hist"), $("crowd-tip"), {
     edges, counts,
     color: css("--random"),
     markers: [
       { x: h.mkt, label: "Invest all cash", color: css("--series-mkt") },
+      { x: h.lev, label: "Always 150%", color: css("--series-lev") },
       { x: h.you, label: "You", color: css("--series-you") },
     ],
     xFmt: (v) => fmtMoney(v).replace(/\.00$/, ""),

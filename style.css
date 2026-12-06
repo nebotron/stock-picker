@@ -49,6 +49,7 @@ body { min-height: 100vh; }
 .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .key-you { background: var(--series-you); }
 .key-mkt { background: var(--series-mkt); }
+.key-lev { background: var(--series-lev); }
 .key-save { background: var(--series-save); }
 .key-dip { background: var(--series-dip); }
 .key-band { background: var(--band); border: 1px solid #555; }

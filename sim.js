@@ -151,30 +151,41 @@
     },
   ];
 
-  /** Run a target-leverage strategy over months [s, s+n). Returns final portfolio value. */
-  function runTarget(ctx, s, n, strat) {
+  /**
+   * A target-leverage strategy advanced one month at a time from start month s (used live in the
+   * game and by runTarget). step(k) runs month k and returns the portfolio value after it.
+   */
+  function targetRunner(ctx, s, strat) {
     const st = newState();
     const P = ctx.P;
-    let lev = strat.start, growth = 1, prev = 0;
-    for (let k = 0; k < n; k++) {
-      const i = s + k;
-      stepMonth(ctx, st, i, k, 0, true);           // growth, interest, margin check, $1 arrives
-      if (st.bankrupt) { growth = 0; break; }
-      // Time-weighted return: this month's growth on last month's value, before the new $1.
-      if (k) growth *= (st.cash + st.sh * P[i] - 1) / prev;
-      lev = Math.min(MAX_LEVERAGE, strat.target(ctx, i, k, lev));
-      const e = st.cash + st.sh * P[i];
-      if (e > 0) {                                  // rebalance stock to lev x portfolio value
-        const want = lev * e, diff = want - st.sh * P[i];
-        st.cash -= diff;
-        st.sh = want / P[i];
-      }
-      prev = st.cash + st.sh * P[i];
-    }
-    return {
-      value: st.bankrupt ? 0 : valueOf(ctx, st, s + n - 1),
-      annualReturn: Math.pow(Math.max(0, growth), 12 / (n - 1)) - 1,   // time-weighted, annualized
+    let lev = strat.start;
+    const r = {
+      st, growth: 1, prev: 0,
+      step(k) {
+        const i = s + k;
+        stepMonth(ctx, st, i, k, 0, true);         // growth, interest, margin check, $1 arrives
+        if (st.bankrupt) { r.growth = 0; return 0; }
+        // Time-weighted return: this month's growth on last month's value, before the new $1.
+        if (k) r.growth *= (st.cash + st.sh * P[i] - 1) / r.prev;
+        lev = Math.min(MAX_LEVERAGE, strat.target(ctx, i, k, lev));
+        const e = st.cash + st.sh * P[i];
+        if (e > 0) {                                // rebalance stock to lev x portfolio value
+          const want = lev * e;
+          st.cash -= want - st.sh * P[i];
+          st.sh = want / P[i];
+        }
+        return (r.prev = st.cash + st.sh * P[i]);
+      },
     };
+    return r;
+  }
+
+  /** Run a target-leverage strategy over months [s, s+n): final value and time-weighted annual return. */
+  function runTarget(ctx, s, n, strat) {
+    const r = targetRunner(ctx, s, strat);
+    let v = 0;
+    for (let k = 0; k < n && !r.st.bankrupt; k++) v = r.step(k);
+    return { value: r.st.bankrupt ? 0 : v, annualReturn: Math.pow(Math.max(0, r.growth), 12 / (n - 1)) - 1 };
   }
 
   /** A crowd of m random players advanced month by month alongside a live game. */
@@ -224,5 +235,5 @@
 
 
   root.Sim = { MAX_LEVERAGE, rng, prepare, stepMonth, playGame, crowd, percentile, quantile, grade,
-    STRATEGIES, runTarget };
+    STRATEGIES, runTarget, targetRunner };
 })(typeof globalThis !== "undefined" ? globalThis : self);
