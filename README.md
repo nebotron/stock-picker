@@ -1,6 +1,6 @@
 # Beat the Market
 
-A browser game built on real S&P 500 history (monthly, 1871–present).
+A browser game built on real S&P 500 history (monthly, 1900–present).
 
 Every month you get **$1**. Keep it in cash, invest it in the index, or borrow to invest more.
 Can you beat the simplest strategy there is, investing all your cash every month and never
@@ -40,7 +40,7 @@ All times are in months.
 ## Strategy Lab
 
 The **Strategy Lab** tab shows one number for each of three strategies: the time-weighted annualized
-return over 30 years (360 months), averaged over every possible start month since 1871, under the game's rules:
+return over 30 years (360 months), averaged over every possible start month since 1900, under the game's rules:
 
 - **Invest each dollar as it comes in** (the baseline)
 - **Always stay 150% leveraged**: rebalance to 1.5x every month
@@ -79,18 +79,18 @@ tab is hidden, and when it ends. Abandoned sessions keep `status: "playing"`. Ea
 - **Risk-free rate**, from FRED:
   - 1934–present: 3-month Treasury bill rate (`TB3MS`)
   - 1920–1933: 3–6 month Treasury notes and certificates (NBER, `M1329AUSM193NNBR`)
-  - 1871–1919: no T-bills existed, so the New York commercial paper rate (NBER, `M13002US35620M156NNBR`)
+  - 1900–1919: no T-bills existed, so the New York commercial paper rate (NBER, `M13002US35620M156NNBR`)
     minus its median premium over Treasury notes in 1920–33 (about 1.2 points)
 - **Savings rate** (what cash earns): a typical high-yield savings account, modeled as the
   risk-free rate minus 0.5 points, but never below 0.5% a year (what online banks paid when
   T-bills were near zero). For example about 4.7% in 2024, 0.5% in 2021, 14.5% in 1981.
-- **Margin rate** (what debt costs): a typical retail margin account, modeled as the bank prime
-  rate (`MPRIME`, 1949–present) plus 2 points. Before 1949 it uses the New York call-money rate
-  (NBER, `M13001USM156NNBR`) that broker loans were priced from; it matches prime closely over
-  1949–70. For example about 10.5% in 2024, 5.25% in 2021, 22% in 1981. Call money spiked in
-  19th-century panics (up to 61% a year for a month in 1873), and those spikes are kept.
+- **Margin rate** (what debt costs): a typical retail margin account on a small balance, modeled as
+  the bank prime rate (`MPRIME`, 1949–present) plus 4 points, but never below 8% a year (big retail
+  brokers charged small balances about 8–9% even when prime was 3.25%). Before 1949 it uses the New York
+  call-money rate (NBER, `M13001USM156NNBR`) that broker loans were priced from; it matches prime
+  closely over 1949–70. For example about 12.5% in 2024, 8% in 2021, 24% in 1981.
 
-The spreads are constants at the top of the script. Its docstring lists the download URLs. Run it as
+The data set starts in January 1900 (`FIRST_MONTH`). The spreads and floors are constants at the top of the script. Its docstring lists the download URLs. Run it as
 `python3 scripts/build_data.py sp500.csv TB3MS.csv TNOTE.csv CP.csv PRIME.csv CALL.csv`.
 
 ## Running locally

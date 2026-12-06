@@ -9,8 +9,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 /* ---------- State ---------- */
 
-let DATA = null;       // { start: "1871-01", price: [], dividend: [] }
-let startYear = 1871, startMonth = 0;
+let DATA = null;       // { start: "1900-01", price: [], dividend: [] }
+let startYear = 1900, startMonth = 0;
 let cfg = null;        // game configuration
 let g = null;          // live game state
 let lastTick = 0;      // time of the last month change (for the scroll animation)

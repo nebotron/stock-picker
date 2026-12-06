@@ -93,7 +93,7 @@
     <section class="panel rules-panel" aria-label="Rules">
       <h2>Rules</h2>
       <ul class="rules">
-        <li>You start at a random month in S&amp;P 500 history (1876 onward). Dates stay hidden until the game ends;
+        <li>You start at a random month in S&amp;P 500 history (1905 onward). Dates stay hidden until the game ends;
           the index is scaled so it starts at 100.</li>
         <li>The game is <b>turn based</b>. Each month <b>$1</b> arrives in your cash account (paying down any debt). Enter how much
           to invest this month and press <b>Next month</b> (or Enter) to do it and move on. It starts at $1, which invests the new dollar.</li>
@@ -101,7 +101,7 @@
           1.5 × your portfolio value, so debt up to 50% of it). A <b>negative amount</b> sells stock, up to all of it. <b>0</b> holds.
           The allowed range is shown under the box; amounts outside it are capped.</li>
         <li>Cash earns what a typical <b>high-yield savings account</b> paid at the time (the T-bill rate minus 0.5 points, at least 0.5% a year).
-          Debt costs a typical <b>margin account</b> rate (the prime rate plus 2 points; before 1949, the call-money rate brokers lent at, plus 2).
+          Debt costs a typical retail <b>margin account</b> rate (the prime rate plus 4 points, at least 8% a year; before 1949, the call-money rate brokers borrowed at plus 4).
           Both are shown per month above.
           Dividends are reinvested.</li>
         <li>If the market falls and you're over 1.5x, stock is sold automatically to bring you back to 1.5x (a margin call).
@@ -121,7 +121,7 @@
   <main id="lab" class="layout" hidden>
     <section class="panel table-panel">
       <h2>Strategy Lab: 30-year returns</h2>
-      <p class="muted small">Each strategy is run for 360 months from every possible start month since 1871 under the game's rules:
+      <p class="muted small">Each strategy is run for 360 months from every possible start month since 1900 under the game's rules:
         $1 a month, cash at a typical high-yield savings rate, debt at a typical margin rate, margin calls
         above 1.5x leverage, dividends reinvested. The figure is the time-weighted annualized return (monthly
         portfolio growth chained together, so the timing of the $1 deposits doesn't count), averaged over all starts.</p>

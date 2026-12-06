@@ -23,7 +23,7 @@ Rates (annual %, one value per month):
           below SAVINGS_FLOOR (online banks paid ~0.5% when T-bills were near zero).
   margin  a typical retail margin loan: the bank prime rate (1949+) or, before that, the NYC call
           money rate that broker loans were priced from (the two match closely in 1949-1970),
-          plus MARGIN_SPREAD.
+          plus MARGIN_SPREAD, but never below MARGIN_FLOOR.
 
 Usage: python3 scripts/build_data.py sp500.csv TB3MS.csv TNOTE.csv CP.csv PRIME.csv CALL.csv
 """
@@ -31,7 +31,9 @@ import csv, json, statistics, sys
 
 SAVINGS_SPREAD = 0.5   # high-yield savings pays about T-bills - 0.5 points...
 SAVINGS_FLOOR = 0.5    # ...but not less than 0.5%
-MARGIN_SPREAD = 2.0    # retail margin loans cost about prime + 2 points
+MARGIN_SPREAD = 4.0    # small retail margin balances cost about prime + 4 points...
+FIRST_MONTH = "1900-01" # the data set starts here
+MARGIN_FLOOR = 8.0     # ...and brokers kept them near 8% even when prime was 3.25% (2009-15, 2020-21)
 
 sp_path, tb_path, tn_path, cp_path, prime_path, call_path = sys.argv[1:7]
 
@@ -69,20 +71,22 @@ for r in csv.DictReader(open(sp_path)):
     d = float(r["Dividend"]) if r["Dividend"] else last_div  # carry forward latest known
     last_div = d
     m = r["Date"][:7]
+    if m < FIRST_MONTH:
+        continue
     dates.append(m)
     prices.append(round(float(r["SP500"]), 4))
     divs.append(round(d, 4))            # annualized dividend per share
     rf = cash_rate(m)
     rates.append(round(rf, 2))  # annual % risk-free rate
     saves.append(round(max(SAVINGS_FLOOR, rf - SAVINGS_SPREAD), 2))
-    margins.append(round(base_lending(m) + MARGIN_SPREAD, 2))
+    margins.append(round(max(MARGIN_FLOOR, base_lending(m) + MARGIN_SPREAD), 2))
 
 json.dump({
     "source": "S&P: Robert Shiller (via datahub.io/core/s-and-p-500). Risk-free rate: FRED TB3MS (1934+), "
               "NBER short Treasury notes (1920-33), NBER NYC commercial paper minus %.2f pt (1871-1919). "
               "Savings: risk-free - %.1f pt, floor %.1f%%. Margin: FRED MPRIME (1949+) / NBER call money "
-              "(before) + %.1f pt." % (spread, SAVINGS_SPREAD, SAVINGS_FLOOR, MARGIN_SPREAD),
-    "ratesModel": "save=max(%.1f, riskfree-%.1f); margin=prime_or_call+%.1f" % (SAVINGS_FLOOR, SAVINGS_SPREAD, MARGIN_SPREAD),
+              "(before) + %.1f pt, floor %.1f%%." % (spread, SAVINGS_SPREAD, SAVINGS_FLOOR, MARGIN_SPREAD, MARGIN_FLOOR),
+    "ratesModel": "save=max(%.1f, riskfree-%.1f); margin=max(%.1f, prime_or_call+%.1f)" % (SAVINGS_FLOOR, SAVINGS_SPREAD, MARGIN_FLOOR, MARGIN_SPREAD),
     "start": dates[0], "end": dates[-1],
     "price": prices, "dividend": divs, "rate": rates, "save": saves, "margin": margins,
 }, open("data/sp500.json", "w"), separators=(",", ":"))
