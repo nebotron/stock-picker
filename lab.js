@@ -1,46 +1,66 @@
 "use strict";
 /*
- * Strategy Lab: mean outcomes of the built-in strategies over every historical start month, plus
- * a strategy the player writes in Python (run by lab-worker.js through the same rules engine).
+ * Strategy Lab: the built-in strategies over every historical start month, plus a strategy the
+ * player writes in Python (run by lab-worker.js through the same rules engine). Each gets its mean
+ * annualized return and the share of random players (lab-random-worker.js) it beats.
  */
 
 const Lab = (() => {
   const MONTHS = 360;                      // 30-year horizon
+  const RANDOM_PLAYERS = 100;              // random players per start month
   const CODE_KEY = "stockPickerLabCode";
-  const BASELINE = "each-dollar";
   let rendered = false;
-  let baseline = null;                     // per-start annual returns of the baseline strategy
   let worker = null, running = false, userRow = null, runningCode = "";
+  let random = null;                       // sorted final values: RANDOM_PLAYERS per start month
+  let randomReady = null;                  // Promise that resolves when random is filled in
+  const rows = [];                         // { values, cell } for the "beats" column
 
   /* ---------- Results table ---------- */
 
-  function summarize(returns) {
-    let sum = 0, worst = Infinity, beats = 0;
-    for (let s = 0; s < returns.length; s++) {
-      sum += returns[s];
-      worst = Math.min(worst, returns[s]);
-      if (baseline && returns[s] > baseline[s] + 1e-12) beats++;
-    }
-    return { mean: sum / returns.length, worst, beats: beats / returns.length };
+  const pct = (v) => (v * 100).toFixed(2) + "%";
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+  /** Share of random players a strategy beats on final value, averaged over start months. */
+  function beatsRandom(values) {
+    let sum = 0;
+    for (let s = 0; s < values.length; s++) sum += Sim.percentile(random, values[s], s * RANDOM_PLAYERS, RANDOM_PLAYERS);
+    return sum / values.length / 100;
   }
 
-  const pct = (v) => (v * 100).toFixed(2) + "%";
+  function fillBeats(r) {
+    r.cell.textContent = random ? Math.round(beatsRandom(r.values) * 100) + "%" : "…";
+  }
 
-  function row(name, desc, returns, opts = {}) {
-    const sm = summarize(returns);
+  function row(name, returns, values, opts = {}) {
     const tr = el("tr", opts.cls);
     const nameTd = el("td");
     nameTd.append(el("div", "strat-name", name));
-    if (desc) nameTd.append(el("div", "strat-desc", desc));
     const ret = el("td");
-    ret.append(el("div", "cell-main", pct(sm.mean) + " a year"));
+    ret.append(el("div", "cell-main", pct(mean(returns)) + " a year"));
     const beats = el("td");
-    beats.append(el("div", "cell-main", opts.isBaseline ? "—" : Math.round(sm.beats * 100) + "%"));
-    const worst = el("td");
-    worst.append(el("div", "cell-main", pct(sm.worst)));
-    if (opts.bankrupt) worst.append(el("div", "cell-sub down", `${opts.bankrupt} bankrupt`));
-    tr.append(nameTd, ret, beats, worst);
+    const cell = el("div", "cell-main");
+    beats.append(cell);
+    tr.append(nameTd, ret, beats);
+    const r = { values, cell };
+    rows.push(r);
+    fillBeats(r);
     return tr;
+  }
+
+  /** Simulate the random players in a worker; fill in the "beats" column when they're done. */
+  function startRandom() {
+    randomReady = new Promise((resolve) => {
+      const w = new Worker("lab-random-worker.js", { type: "module" });
+      w.onmessage = (ev) => {
+        if (ev.data.type !== "done") return;
+        random = ev.data.finals;
+        w.terminate();
+        rows.forEach(fillBeats);
+        resolve();
+      };
+      w.onerror = () => rows.forEach((r) => { r.cell.textContent = "—"; });
+      w.postMessage({ months: MONTHS, players: RANDOM_PLAYERS });
+    });
   }
 
   function render() {
@@ -48,6 +68,7 @@ const Lab = (() => {
     rendered = true;
     const ctx = GAME_CTX;
     const starts = ctx.n - MONTHS + 1;
+    startRandom();
     const head = el("tr");
     const th = (label, sub) => {
       const t = el("th", null, label);
@@ -57,19 +78,17 @@ const Lab = (() => {
     head.append(
       th("Strategy"),
       th("Annualized return", `time-weighted · ${MONTHS} months · mean of ${starts.toLocaleString()} starts`),
-      th("Beats investing all income", "share of start months"),
-      th("Worst start", "annualized return"));
+      th("Beats random players", `final value · ${RANDOM_PLAYERS} per start`));
     $("lab-head").append(head);
 
-    const runAll = (st) => {
-      const out = new Float64Array(starts);
-      for (let s = 0; s < starts; s++) out[s] = Sim.runTarget(ctx, s, MONTHS, st).annualReturn;
-      return out;
-    };
-    baseline = runAll(Sim.STRATEGIES.find((t) => t.id === BASELINE));
     for (const st of Sim.STRATEGIES) {
-      const returns = st.id === BASELINE ? baseline : runAll(st);
-      $("lab-table").append(row(st.name, st.describe, returns, { isBaseline: st.id === BASELINE }));
+      const returns = new Float64Array(starts), values = new Float64Array(starts);
+      for (let s = 0; s < starts; s++) {
+        const r = Sim.runTarget(ctx, s, MONTHS, st);
+        returns[s] = r.annualReturn;
+        values[s] = r.value;
+      }
+      $("lab-table").append(row(st.name, returns, values));
     }
     setupEditor();
   }
@@ -221,20 +240,25 @@ const Lab = (() => {
       status(msg.loading ? "Python failed to load. Check your connection and try again." : "Your code raised an error.");
     } else if (msg.type === "done") {
       finish();
-      const returns = new Float64Array(msg.returns);
-      if (userRow) userRow.remove();
-      userRow = row(msg.name, "Your Python strategy", returns, { cls: "user-row", bankrupt: msg.bankrupt });
+      const returns = new Float64Array(msg.returns), values = new Float64Array(msg.values);
+      if (userRow) { userRow.remove(); rows.splice(rows.findIndex((r) => r.tr === userRow), 1); }
+      userRow = row(msg.name, returns, values, { cls: "user-row" });
+      rows[rows.length - 1].tr = userRow;
       $("lab-table").append(userRow);
-      const sm = summarize(returns);
-      status(`Done in ${(msg.ms / 1000).toFixed(1)} s: ${pct(sm.mean)} a year, ` +
-        `beats investing all income in ${Math.round(sm.beats * 100)}% of start months.`);
       userRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      let best = -Infinity;
-      for (const v of returns) best = Math.max(best, v);
-      History.saveStrategy({
-        name: msg.name, code: runningCode, start: msg.start, months: MONTHS, starts: returns.length,
-        mean: sm.mean, worst: sm.worst, best, beats: sm.beats, bankrupt: msg.bankrupt, ms: msg.ms,
-        pyodide: LabPy.PYODIDE_VERSION,
+      const code = runningCode, avg = mean(returns);
+      const done = `Done in ${(msg.ms / 1000).toFixed(1)} s: ${pct(avg)} a year`;
+      status(done + (random ? "" : "…"));
+      randomReady.then(() => {
+        const beats = beatsRandom(values);
+        if (rows.some((r) => r.values === values)) status(`${done}, beats ${Math.round(beats * 100)}% of random players.`);
+        let worst = Infinity, best = -Infinity;
+        for (const v of returns) { worst = Math.min(worst, v); best = Math.max(best, v); }
+        History.saveStrategy({
+          name: msg.name, code, start: msg.start, months: MONTHS, starts: returns.length,
+          mean: avg, worst, best, beatsRandom: beats, randomPlayers: RANDOM_PLAYERS,
+          bankrupt: msg.bankrupt, ms: msg.ms, pyodide: LabPy.PYODIDE_VERSION,
+        });
       });
     }
   }

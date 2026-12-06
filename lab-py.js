@@ -124,8 +124,8 @@ ${SIGNATURE}
   }
 
   /**
-   * Run the player's code over every start month. Returns { name, returns: Float64Array of
-   * annualized returns per start, bankrupt }. Throws on Python errors (with month context).
+   * Run the player's code over every start month. Returns { name, start, returns: Float64Array of
+   * annualized returns per start, values: final portfolio values per start, bankrupt }. Throws on Python errors (with month context).
    */
   function run(py, ctx, code, months, onProgress) {
     py.runPython(HARNESS, { filename: "<lab>" });
@@ -150,12 +150,13 @@ ${SIGNATURE}
       },
     };
     const starts = ctx.n - months + 1;
-    const returns = new Float64Array(starts);
+    const returns = new Float64Array(starts), values = new Float64Array(starts);
     let bankrupt = 0;
     try {
       for (let s = 0; s < starts; s++) {
         const r = Sim.runTarget(ctx, s, months, strat);
         returns[s] = r.annualReturn;
+        values[s] = r.value;
         if (r.value === 0) bankrupt++;
         if (onProgress && (s % 25 === 0 || s === starts - 1)) onProgress((s + 1) / starts);
       }
@@ -165,7 +166,7 @@ ${SIGNATURE}
     } finally {
       step.destroy(); begin.destroy();
     }
-    return { name, start, returns, bankrupt };
+    return { name, start, returns, values, bankrupt };
   }
 
   /** A Python error trimmed to the frames in the player's code. */

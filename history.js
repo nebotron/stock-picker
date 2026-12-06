@@ -206,7 +206,8 @@ const History = (() => {
       },
       result: r6obj({
         meanAnnualReturn: run.mean, worstAnnualReturn: run.worst, bestAnnualReturn: run.best,
-        beatsInvestAllIncomeShare: run.beats, bankrupt: run.bankrupt, runMs: Math.round(run.ms),
+        beatsRandomShare: run.beatsRandom, randomPlayersPerStart: run.randomPlayers,
+        bankrupt: run.bankrupt, runMs: Math.round(run.ms),
       }),
     };
     const put = (path, body) => fetch(`${FIREBASE_URL}/${path}.json`, {

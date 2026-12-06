@@ -41,8 +41,13 @@ All times are in months.
 
 ## Strategy Lab
 
-The **Strategy Lab** tab shows one number for each of three strategies: the time-weighted annualized
-return over 30 years (360 months), averaged over every possible start month since 1900, under the game's rules:
+The **Strategy Lab** tab shows two numbers for each strategy, over 30 years (360 months) from every
+possible start month since 1900, under the game's rules: the time-weighted annualized return,
+averaged over all starts, and the share of random players it beats. The random players are the game's
+(each month a random decision between selling everything and the 1.5x maximum), 100 per start month
+with a fixed seed, simulated in a background worker (`lab-random-worker.js`); a strategy beats one when
+its final portfolio value is higher (ties count half), and the share is averaged over starts. The
+built-in strategies are:
 
 - **Invest each dollar as it comes in** (the baseline)
 - **Always stay 150% leveraged**: rebalance to 1.5x every month
@@ -63,8 +68,7 @@ invested, 1.5 = the maximum; `None` keeps last month's target):
 Optional globals `NAME` and `START` set the table label and the first month's leverage. The editor has
 examples (the invest-each-dollar and always-150% built-ins rewritten in Python reproduce their numbers
 exactly), keeps your code in localStorage, and shows `print()` output and Python errors with the month
-they happened in. Your strategy is added to the table, with the share of start months where it beats
-investing all income and its worst start.
+they happened in. Your strategy is added to the table with the same two numbers.
 
 Python runs in the browser with [Pyodide](https://pyodide.org) (loaded from the jsDelivr CDN when the
 tab opens) in a module Web Worker (`lab-worker.js`), calling the same rules engine (`Sim.runTarget`)
@@ -103,7 +107,7 @@ it ends. Abandoned sessions keep `status: "playing"`. Each record holds:
 Every Strategy Lab program that runs without errors is saved to
 `stockPickerGame/strategies/<runId>`: `code`, `name`, `start` (START), `settings` (months per run,
 number of starts, leverage cap, data range, Pyodide version), `result` (mean, worst and best
-annualized return, share of starts beating investing all income, bankruptcies, run time), `playerId`,
+annualized return, share of random players beaten, bankruptcies, run time), `playerId`,
 `client` and `createdAt`. Failed or stopped runs aren't saved.
 
 Each player also has an index at `stockPickerGame/players/<playerId>`: `client`, `lastSeen` and
