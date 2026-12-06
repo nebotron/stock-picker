@@ -127,27 +127,23 @@
           <select id="lab-example"></select>
         </label>
       </div>
-      <p class="muted small">Define <code>target(m)</code>: it runs every month after the $1 arrives and returns the
-        leverage to rebalance to (stock ÷ portfolio value, from 0 = all cash to 1.5 = the maximum). It sees only
-        the past: <code>m.prices</code> ends at this month. Your program runs in your browser (Python via Pyodide)
-        and is kept in this browser. Programs that run without errors are saved, with their results and a random
-        anonymous ID, for research.</p>
+      <p class="muted small">Define <code>target(prices, borrow_rate, savings_rate, cash, equities)</code>: it runs every
+        month after the $1 arrives and returns the leverage to rebalance to (equities ÷ portfolio value, from 0 = all cash
+        to 1.5 = the maximum). Your program runs in your browser (Python via Pyodide) and is kept in this browser.
+        Programs that run without errors are saved, with their results and a random anonymous ID, for research.</p>
       <details class="m-ref">
-        <summary class="small">What <code>m</code> has</summary>
+        <summary class="small">The inputs</summary>
         <table class="small">
-          <tr><td><code>m.month</code></td><td>months since the start of this run (0, 1, 2, …)</td></tr>
-          <tr><td><code>m.price</code>, <code>m.prev_price</code></td><td>index level this month and last month</td></tr>
-          <tr><td><code>m.change</code></td><td>this month's change, e.g. −0.06 for a 6% drop</td></tr>
-          <tr><td><code>m.prices</code></td><td>every month's index level from 1900 to now (<code>m.prices[-13]</code> is a year ago)</td></tr>
-          <tr><td><code>m.high</code>, <code>m.at_record</code>, <code>m.drawdown</code></td><td>record high so far, whether this month is a new record, how far below it (e.g. −0.25)</td></tr>
-          <tr><td><code>m.dividend_yield</code>, <code>m.savings_rate</code>, <code>m.margin_rate</code></td><td>annual, as fractions (0.05 = 5%)</td></tr>
-          <tr><td><code>m.leverage</code></td><td>your target last month</td></tr>
-          <tr><td><code>m.cash</code>, <code>m.stock</code>, <code>m.value</code></td><td>your account after this month's $1 (cash is negative when you owe)</td></tr>
-          <tr><td><code>m.memory</code></td><td>a dict kept from month to month within one run</td></tr>
-          <tr><td><code>NAME</code>, <code>START</code></td><td>optional globals: the name shown in the table, and the leverage before month 0 (default 1)</td></tr>
+          <tr><td><code>prices</code></td><td>the index level for the last 120 months, oldest first: <code>prices[-1]</code> is this month,
+            <code>prices[-13]</code> a year ago (fewer than 120 before 1910)</td></tr>
+          <tr><td><code>borrow_rate</code></td><td>what debt costs now, per year, as a fraction (0.07 = 7%)</td></tr>
+          <tr><td><code>savings_rate</code></td><td>what cash earns now, per year, as a fraction</td></tr>
+          <tr><td><code>cash</code></td><td>your cash after this month's $1 (negative when you owe)</td></tr>
+          <tr><td><code>equities</code></td><td>the value of your stock</td></tr>
+          <tr><td><code>NAME</code>, <code>START</code></td><td>optional globals: the name shown in the table, and the leverage before the first month (default 1)</td></tr>
         </table>
-        <p class="small muted">Return a number (clamped to 0–1.5) or <code>None</code> to keep last month's leverage.
-          <code>print()</code> output appears below the editor.</p>
+        <p class="small muted">They're passed by name, so the parameters must use these names. Return a number (clamped to 0–1.5)
+          or <code>None</code> to keep last month's target. <code>print()</code> output appears below the editor.</p>
       </details>
       <textarea id="lab-code" class="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off"
         aria-label="Python strategy code"></textarea>

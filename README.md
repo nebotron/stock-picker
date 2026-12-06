@@ -47,20 +47,25 @@ return over 30 years (360 months), averaged over every possible start month sinc
 - **Lever up after drops, trim at records**: start at 100%; after a month down more than 5% go to
   150% leverage; at an all-time record cut leverage by 5 points (not below 0%); otherwise keep it
 
-Below the built-ins, **write your own strategy in Python**. Define `target(m)`; it runs every month
-after the $1 arrives and returns the leverage to rebalance to (0 = all cash, 1 = fully invested, 1.5 =
-the maximum; `None` keeps last month's). `m` has the month number, this month's price and change,
-`m.prices` (every month from 1900 through now, never the future), the record high and drawdown, the
-dividend yield, savings and margin rates, your last target and account, and `m.memory`, a dict kept
-within one run. Optional globals `NAME` and `START` set the table label and the first month's leverage.
-The editor has examples (the built-ins rewritten in Python reproduce their numbers exactly), keeps your
-code in localStorage, and shows `print()` output and Python errors with the month they happened in.
-Your strategy is added to the table, with the share of start months where it beats investing each
-dollar and its worst start.
+Below the built-ins, **write your own strategy in Python**. Define
+`target(prices, borrow_rate, savings_rate, cash, equities)`; it runs every month after the $1 arrives,
+is called with these named inputs, and returns the leverage to rebalance to (0 = all cash, 1 = fully
+invested, 1.5 = the maximum; `None` keeps last month's target):
+
+- `prices`: the index level for the last 120 months, oldest first (`prices[-1]` is this month; fewer
+  than 120 before 1910)
+- `borrow_rate`, `savings_rate`: the current margin and savings rates, per year, as fractions
+- `cash`: cash after this month's $1 (negative when you owe); `equities`: the value of the stock
+
+Optional globals `NAME` and `START` set the table label and the first month's leverage. The editor has
+examples (the invest-each-dollar and always-150% built-ins rewritten in Python reproduce their numbers
+exactly), keeps your code in localStorage, and shows `print()` output and Python errors with the month
+they happened in. Your strategy is added to the table, with the share of start months where it beats
+investing each dollar and its worst start.
 
 Python runs in the browser with [Pyodide](https://pyodide.org) (loaded from the jsDelivr CDN when the
 tab opens) in a module Web Worker (`lab-worker.js`), calling the same rules engine (`Sim.runTarget`)
-as the built-ins; about 420,000 monthly calls take around a second.
+as the built-ins; about 420,000 monthly calls take one to a few seconds.
 
 The time-weighted return chains each month's growth (value before the new $1 over last month's
 value), so it measures the strategy rather than the deposits. Bankruptcy counts as -100%.
